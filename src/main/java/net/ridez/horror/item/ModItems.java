@@ -1,5 +1,6 @@
 package net.ridez.horror.item;
 
+import net.ridez.horror.item.custom.MeteoritePickaxeItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
@@ -57,6 +58,12 @@ public class ModItems {
             ()->new Item(new Item.Properties()));
     public static final RegistryObject<Item> aspiraton = ITEMS.register("aspiraton",
             ()->new Item(new Item.Properties()));
+    // The Meteorite Pickaxe (King's level 3 trade): the only tool that mines the asteroids in the Torture dimension.
+    public static final RegistryObject<Item> meteorite_pickaxe = ITEMS.register("meteorite_pickaxe",
+            () -> new MeteoritePickaxeItem(new Item.Properties()));
+    // Deadrock: mined from Deadrock Ore (one per block). What it's for isn't decided yet.
+    public static final RegistryObject<Item> deadrock = ITEMS.register("deadrock",
+            () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> aspiraton_drop = ITEMS.register("aspiraton_drop",
             ()->new Item(new Item.Properties()));
     public static final RegistryObject<Item> chisel = ITEMS.register("chisel",
@@ -79,6 +86,14 @@ public class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.walter, 0x3B5E2B, 0xE8D44D, new Item.Properties()));
     public static final RegistryObject<Item> frank_spawn_egg = ITEMS.register("frank_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.frank, 0x4A3728, 0x9C2A2A, new Item.Properties()));
+    public static final RegistryObject<Item> peter_spawn_egg = ITEMS.register("peter_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.peter, 0x2E3A5C, 0xD9C27A, new Item.Properties()));
+    public static final RegistryObject<Item> bjorn_spawn_egg = ITEMS.register("bjorn_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.bjorn, 0xE6D8B0, 0x6B5A44, new Item.Properties()));
+    public static final RegistryObject<Item> king_spawn_egg = ITEMS.register("king_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.king, 0x3A2A20, 0x2F4F8F, new Item.Properties()));
+    public static final RegistryObject<Item> mother_spawn_egg = ITEMS.register("mother_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.mother, 0x7A4A5C, 0xE0C8B8, new Item.Properties()));
     public static final RegistryObject<Item> sandman_spawn_egg = ITEMS.register("sandman_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.sandman, 0x0B0B12, 0x3C78F0, new Item.Properties()));
     public static final RegistryObject<Item> angel_spawn_egg = ITEMS.register("angel_spawn_egg",

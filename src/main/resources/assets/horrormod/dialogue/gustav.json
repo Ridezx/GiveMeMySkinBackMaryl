@@ -1,0 +1,49 @@
+{
+  "start": "hello",
+  "lines": {
+    "hello": {
+      "text": "Hey. You look like you haven't slept either.",
+      "responses": [
+        {
+          "text": "Are you okay?",
+          "next": "okay"
+        },
+        {
+          "text": "What do you buy?",
+          "next": "buy"
+        },
+        {
+          "text": "Who are you?",
+          "next": "who"
+        },
+        {
+          "text": "I should go."
+        }
+      ]
+    },
+    "okay": {
+      "text": "Nobody's asked me that in a while. I'm fine. I'm always fine.",
+      "responses": [
+        {
+          "text": "You don't sound fine.",
+          "next": "not_fine"
+        },
+        {
+          "text": "Okay."
+        }
+      ]
+    },
+    "buy": {
+      "text": "Dust, mostly. I pay in emeralds. Don't ask me what I do with it.",
+      "responses": []
+    },
+    "who": {
+      "text": "Gustav. I used to make music. Now I just trade.",
+      "responses": []
+    },
+    "not_fine": {
+      "text": "...Maybe not. Just stay a minute. That's all.",
+      "responses": []
+    }
+  }
+}

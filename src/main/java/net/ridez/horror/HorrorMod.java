@@ -55,10 +55,12 @@ public class HorrorMod
         ModEntities.register(modEventBus);
         ModFluids.register(modEventBus);
         ModFeatures.register(modEventBus);
+        net.ridez.horror.worldgen.prison.ModChunkGenerators.register(modEventBus);
         ModSounds.register(modEventBus);
         ModEffects.register(modEventBus);
         ModArmorMaterials.register(modEventBus);
         ModMenus.register(modEventBus);
+        net.ridez.horror.particle.ModParticles.register(modEventBus);
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }

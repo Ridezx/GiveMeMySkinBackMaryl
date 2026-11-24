@@ -22,9 +22,15 @@ public class ModEntityRenderers {
         event.registerEntityRenderer(ModEntities.sandman_bullet.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.hollow.get(), HollowRenderer::new);
         event.registerEntityRenderer(ModEntities.angel.get(), AngelRenderer::new);
+        event.registerEntityRenderer(ModEntities.unnamed_child.get(), UnnamedChildRenderer::new);
+        event.registerEntityRenderer(ModEntities.jack_in_the_box.get(), JackBoxRenderer::new);
 
         event.registerEntityRenderer(ModEntities.gustav.get(), context -> new TraderRenderer(context, "gustav"));
         event.registerEntityRenderer(ModEntities.walter.get(), context -> new TraderRenderer(context, "walter"));
+        event.registerEntityRenderer(ModEntities.peter.get(), context -> new TraderRenderer(context, "peter"));
+        event.registerEntityRenderer(ModEntities.bjorn.get(), context -> new TraderRenderer(context, "bjorn"));
+        event.registerEntityRenderer(ModEntities.king.get(), context -> new TraderRenderer(context, "king"));
+        event.registerEntityRenderer(ModEntities.mother.get(), context -> new TraderRenderer(context, "mother"));
         event.registerEntityRenderer(ModEntities.frank.get(), context -> new TraderRenderer(context, "frank"));
     }
 }

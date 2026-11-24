@@ -2,6 +2,7 @@ package net.ridez.horror.entity.custom;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -11,33 +12,59 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.InteractGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.LookAtTradingPlayerGoal;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.TradeWithPlayerGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.Level;
+import net.ridez.horror.entity.CharacterData;
+import net.ridez.horror.network.ModNetwork;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
-// A trader mob (Gustav, Walter, Frank) built like the wandering trader: right-click to trade, all trades
-// available from the start, no levels. Each trade can be used a limited number of times and restocks
-// once per Minecraft day. Never despawns.
+// A trader mob (Gustav, Walter, Frank) built like the wandering trader. Right-clicking one stops it and turns it to
+// face the player, who's given a choice (client/TraderChoiceScreen): Talk (a conversation, client/TraderDialogueScreen,
+// the lines in assets/horrormod/dialogue/<trader>.json) or Trade (the trades, as before). It stays with them until they
+// trade, walk away or close the screens. Like a villager, it runs from zombies, illagers and the rest, and panics when
+// hurt, dropping the trade or conversation to do it. Every villager-model character is a TraderEntity, and there's
+// only one of each in the world at a time (CharacterEvents). Trades restock once per Minecraft day; all of them are
+// there from the start unless a subclass gives the character levels (GustavEntity). Never despawns.
 public class TraderEntity extends AbstractVillager {
     private static final long TICKS_PER_DAY = 24000L;
+    public static final double MAX_TALK_DISTANCE_SQR = 64.0;
+    public static final int HOME_RADIUS = 10;                           // (how far from its building it wanders)
     private final Supplier<List<MerchantOffer>> trades;
     private long lastRestockDay = -1;
 
     public TraderEntity(EntityType<? extends TraderEntity> type, Level level, Supplier<List<MerchantOffer>> trades) {
         super(type, level);
         this.trades = trades;
+    }
+
+    // What a villager runs from, and how close it has to be first (vanilla's VillagerHostilesSensor list).
+    private static final Map<EntityType<?>, Float> HOSTILES = Map.ofEntries(
+            Map.entry(EntityType.DROWNED, 8.0F), Map.entry(EntityType.EVOKER, 12.0F), Map.entry(EntityType.HUSK, 8.0F),
+            Map.entry(EntityType.ILLUSIONER, 12.0F), Map.entry(EntityType.PILLAGER, 15.0F), Map.entry(EntityType.RAVAGER, 12.0F),
+            Map.entry(EntityType.VEX, 8.0F), Map.entry(EntityType.VINDICATOR, 10.0F), Map.entry(EntityType.ZOGLIN, 10.0F),
+            Map.entry(EntityType.ZOMBIE, 8.0F), Map.entry(EntityType.ZOMBIE_VILLAGER, 8.0F));
+
+    private boolean isScaryUpClose(LivingEntity pEntity) {
+        Float distance = HOSTILES.get(pEntity.getType());
+        return distance != null && pEntity.distanceToSqr(this) <= distance * distance;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -47,8 +74,14 @@ public class TraderEntity extends AbstractVillager {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // afraid of what villagers are afraid of: before anything else, even mid-trade or mid-conversation (the trades
+        // close when it runs; see TradeWithPlayerGoal.stop)
+        this.goalSelector.addGoal(0, new AvoidEntityGoal<>(this, LivingEntity.class, this::isScaryUpClose, 15.0F, 0.5, 0.75,
+                EntitySelector.NO_CREATIVE_OR_SPECTATOR::test));
+        this.goalSelector.addGoal(0, new PanicGoal(this, 0.75));
         this.goalSelector.addGoal(1, new TradeWithPlayerGoal(this));
         this.goalSelector.addGoal(1, new LookAtTradingPlayerGoal(this));
+        this.goalSelector.addGoal(3, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 0.4));
         this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.35));
         this.goalSelector.addGoal(5, new InteractGoal(this, Player.class, 3.0F, 1.0F));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Mob.class, 8.0F));
@@ -61,16 +94,92 @@ public class TraderEntity extends AbstractVillager {
             if (pHand == InteractionHand.MAIN_HAND) {
                 pPlayer.awardStat(Stats.TALKED_TO_VILLAGER);
             }
-            if (!this.level().isClientSide()) {
-                this.restockIfNewDay();
-                if (!this.getOffers().isEmpty()) {
-                    this.setTradingPlayer(pPlayer);
-                    this.openTradingScreen(pPlayer, this.getDisplayName(), 1);
-                }
+            if (pPlayer instanceof ServerPlayer player) {
+                this.setTradingPlayer(player);                   // (held while they choose or talk: it stops and faces them)
+                ModNetwork.sendToPlayer(player, new ModNetwork.OpenTraderChoice(this.getId(), this.hasTrades(), this.hasQuest()));
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide());
         }
         return super.mobInteract(pPlayer, pHand);
+    }
+
+    // The player chose Trade: the trades open, if it's still them it's with and they're still close.
+    public void startTrading(ServerPlayer pPlayer) {
+        if (!this.isAlive() || (this.isTrading() && this.getTradingPlayer() != pPlayer) || this.distanceToSqr(pPlayer) > MAX_TALK_DISTANCE_SQR) {
+            return;
+        }
+        this.restockIfNewDay();
+        this.prepareOffers();
+        if (this.getOffers().isEmpty()) {
+            this.setTradingPlayer(null);
+            return;
+        }
+        this.setTradingPlayer(pPlayer);
+        this.openTradingScreen(pPlayer, this.getDisplayName(), this.tradeLevel());
+    }
+
+    // Its home: the village building it was given (see VillageCharacters); it stays near it.
+    public void setHome(net.minecraft.core.BlockPos pHome) {
+        this.restrictTo(pHome, HOME_RADIUS);
+    }
+
+    // This character's name in the world's records (its registry name: "walter", "gustav", ...).
+    public String characterName() {
+        return EntityType.getKey(this.getType()).getPath();
+    }
+
+    protected CharacterData characterData() {
+        return CharacterData.get(((ServerLevel) this.level()).getServer());
+    }
+
+    // Whether the Trade button shows (not for a character with nothing to trade).
+    protected boolean hasTrades() {
+        this.prepareOffers();
+        return !this.getOffers().isEmpty();
+    }
+
+    // Whether the Quest button shows next to Talk and Trade (the quest's conversation is dialogue/<name>_quest.json).
+    protected boolean hasQuest() {
+        return false;
+    }
+
+    // The player agreed to the quest in its conversation.
+    public void startQuest(ServerPlayer pPlayer) {
+    }
+
+    // Before the trades open: a character with levels brings its trades up to date here.
+    protected void prepareOffers() {
+    }
+
+    // The level shown on the trades (1 when the character has no levels).
+    protected int tradeLevel() {
+        return 1;
+    }
+
+    // Whether trading with this character goes on the Sandman record (dealing with the drug traders does).
+    protected boolean countsOnRecord() {
+        return true;
+    }
+
+    // After every trade (by any player), with the world's count of trades with this character already raised.
+    protected void afterTrade(Player pPlayer, MerchantOffer pOffer) {
+    }
+
+    // The player closed the choice or the conversation (not the trades: closing those lets the trader go already).
+    public void stopTalking(ServerPlayer pPlayer) {
+        if (this.getTradingPlayer() == pPlayer && !(pPlayer.containerMenu instanceof MerchantMenu)) {
+            this.setTradingPlayer(null);
+        }
+    }
+
+    // Let go of a player who's gone (left the game, died, or wandered off with the screen somehow still open).
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        Player player = this.getTradingPlayer();
+        if (player != null && (player.isRemoved() || !player.isAlive() || this.distanceToSqr(player) > MAX_TALK_DISTANCE_SQR * 4)) {
+            this.setTradingPlayer(null);
+        }
     }
 
     // Checked when a player opens the trades, so it works no matter how time passed (sleeping, /time set).
@@ -91,8 +200,12 @@ public class TraderEntity extends AbstractVillager {
     @Override
     public void notifyTrade(MerchantOffer pOffer) {
         super.notifyTrade(pOffer);
-        if (this.getTradingPlayer() != null && !this.getTradingPlayer().isCreative()) {
+        if (this.getTradingPlayer() != null && !this.getTradingPlayer().isCreative() && this.countsOnRecord()) {
             SandmanEntity.addToRecord(this.getTradingPlayer(), SandmanEntity.RECORD_TRADE);
+        }
+        if (this.getTradingPlayer() != null && !this.level().isClientSide()) {
+            this.characterData().addTrade(this.characterName());
+            this.afterTrade(this.getTradingPlayer(), pOffer);
         }
     }
 
@@ -125,11 +238,17 @@ public class TraderEntity extends AbstractVillager {
     public void addAdditionalSaveData(CompoundTag pCompound) {
         super.addAdditionalSaveData(pCompound);
         pCompound.putLong("LastRestockDay", this.lastRestockDay);
+        if (this.hasRestriction()) {
+            pCompound.putLong("Home", this.getRestrictCenter().asLong());
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag pCompound) {
         super.readAdditionalSaveData(pCompound);
         this.lastRestockDay = pCompound.getLong("LastRestockDay");
+        if (pCompound.contains("Home")) {
+            this.setHome(net.minecraft.core.BlockPos.of(pCompound.getLong("Home")));
+        }
     }
 }

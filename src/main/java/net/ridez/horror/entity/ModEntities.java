@@ -23,10 +23,14 @@ import net.ridez.horror.entity.custom.AngelEntity;
 import net.ridez.horror.entity.custom.DustBallProjectile;
 import net.ridez.horror.entity.custom.HollowEntity;
 import net.ridez.horror.entity.custom.OdieEntity;
+import net.ridez.horror.entity.custom.UnnamedChildEntity;
+import net.ridez.horror.entity.custom.JackBoxEntity;
 import net.ridez.horror.entity.custom.SaltProjectile;
 import net.ridez.horror.entity.custom.SkinwalkerEntity;
 import net.ridez.horror.entity.custom.SandmanBullet;
 import net.ridez.horror.entity.custom.SandmanEntity;
+import net.ridez.horror.entity.custom.GustavEntity;
+import net.ridez.horror.entity.custom.KingEntity;
 import net.ridez.horror.entity.custom.TraderEntity;
 import net.ridez.horror.worldgen.HolyPlaces;
 
@@ -54,6 +58,17 @@ public class ModEntities {
             () -> EntityType.Builder.<OdieEntity>of(OdieEntity::new, MobCategory.MISC)
                     .sized(0.6f, 2.7f).clientTrackingRange(16).noSave().fireImmune().build("odie"));
 
+    // The unnamed man as a child, in his chair in Avolition: a player's size before the baby scaling (half). Never saved;
+    // Avolition puts him back.
+    public static final RegistryObject<EntityType<UnnamedChildEntity>> unnamed_child = ENTITY_TYPES.register("unnamed_child",
+            () -> EntityType.Builder.<UnnamedChildEntity>of(UnnamedChildEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.8f).clientTrackingRange(10).noSave().fireImmune().build("unnamed_child"));
+
+    // The jack-in-the-box on the stand beside the boy's throne in Avolition. Never saved; Avolition puts it back.
+    public static final RegistryObject<EntityType<JackBoxEntity>> jack_in_the_box = ENTITY_TYPES.register("jack_in_the_box",
+            () -> EntityType.Builder.<JackBoxEntity>of(JackBoxEntity::new, MobCategory.MISC)
+                    .sized(0.45f, 0.5f).clientTrackingRange(10).noSave().fireImmune().build("jack_in_the_box"));
+
     // The Sandman: a player's height and width.
     public static final RegistryObject<EntityType<SandmanEntity>> sandman = ENTITY_TYPES.register("sandman",
             () -> EntityType.Builder.<SandmanEntity>of(SandmanEntity::new, MobCategory.CREATURE)
@@ -72,9 +87,16 @@ public class ModEntities {
             () -> EntityType.Builder.<AngelEntity>of(AngelEntity::new, MobCategory.CREATURE)
                     .sized(1.5f, 1.9f).clientTrackingRange(16).fireImmune().build("angel"));
 
-    public static final RegistryObject<EntityType<TraderEntity>> gustav = registerTrader("gustav", ModTrades::gustav);
+    public static final RegistryObject<EntityType<GustavEntity>> gustav = ENTITY_TYPES.register("gustav", () -> EntityType.Builder
+            .<GustavEntity>of(GustavEntity::new, MobCategory.CREATURE).sized(0.6f, 1.95f).clientTrackingRange(10).build("gustav"));
     public static final RegistryObject<EntityType<TraderEntity>> walter = registerTrader("walter", ModTrades::walter);
     public static final RegistryObject<EntityType<TraderEntity>> frank = registerTrader("frank", ModTrades::frank);
+    // the other villager-model characters (no trades yet)
+    public static final RegistryObject<EntityType<TraderEntity>> peter = registerTrader("peter", List::of);
+    public static final RegistryObject<EntityType<TraderEntity>> bjorn = registerTrader("bjorn", List::of);
+    public static final RegistryObject<EntityType<KingEntity>> king = ENTITY_TYPES.register("king", () -> EntityType.Builder
+            .<KingEntity>of(KingEntity::new, MobCategory.CREATURE).sized(0.6f, 1.95f).clientTrackingRange(10).build("king"));
+    public static final RegistryObject<EntityType<TraderEntity>> mother = registerTrader("mother", List::of);   // (Bjorn's mother)
 
     // Villager-sized for now; resize once their custom models exist.
     private static RegistryObject<EntityType<TraderEntity>> registerTrader(String name, Supplier<List<MerchantOffer>> trades) {
@@ -86,12 +108,17 @@ public class ModEntities {
     private static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(skinwalker.get(), SkinwalkerEntity.createAttributes().build());
         event.put(odie.get(), OdieEntity.createAttributes().build());
+        event.put(unnamed_child.get(), UnnamedChildEntity.createAttributes().build());
         event.put(sandman.get(), SandmanEntity.createAttributes().build());
         event.put(hollow.get(), HollowEntity.createAttributes().build());
         event.put(angel.get(), AngelEntity.createAttributes().build());
         event.put(gustav.get(), TraderEntity.createAttributes().build());
         event.put(walter.get(), TraderEntity.createAttributes().build());
         event.put(frank.get(), TraderEntity.createAttributes().build());
+        event.put(peter.get(), TraderEntity.createAttributes().build());
+        event.put(bjorn.get(), TraderEntity.createAttributes().build());
+        event.put(king.get(), TraderEntity.createAttributes().build());
+        event.put(mother.get(), TraderEntity.createAttributes().build());
     }
 
     // Natural spawns: only at night and only in the Overworld (its biome modifier already only adds it to

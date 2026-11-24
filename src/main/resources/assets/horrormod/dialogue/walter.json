@@ -1,0 +1,61 @@
+{
+  "start": "hello",
+  "lines": {
+    "hello": {
+      "text": "You're not one of mine. Not yet. What do you want?",
+      "responses": [
+        {
+          "text": "Who are you?",
+          "next": "who"
+        },
+        {
+          "text": "What are you selling?",
+          "next": "selling"
+        },
+        {
+          "text": "What happened to this place?",
+          "next": "place"
+        },
+        {
+          "text": "Nothing. I'm leaving."
+        }
+      ]
+    },
+    "who": {
+      "text": "Someone who's careful. That's all you need to know.",
+      "responses": [
+        {
+          "text": "Careful of what?",
+          "next": "careful"
+        },
+        {
+          "text": "Fine."
+        }
+      ]
+    },
+    "selling": {
+      "text": "Dust. Purer than anything you'll dig out of the ground. The price doesn't change.",
+      "responses": [
+        {
+          "text": "Why so expensive?",
+          "next": "price"
+        },
+        {
+          "text": "Not interested."
+        }
+      ]
+    },
+    "place": {
+      "text": "Same thing that happens to every place. People stopped talking to each other.",
+      "responses": []
+    },
+    "careful": {
+      "text": "The ones in blue. They keep a record of everyone who deals with me. Every trade goes in it, and they never forget.",
+      "responses": []
+    },
+    "price": {
+      "text": "Because it works. You'll be back.",
+      "responses": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "start": "hello",
+  "lines": {
+    "hello": {
+      "text": "...",
+      "responses": []
+    }
+  }
+}

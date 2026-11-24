@@ -1,0 +1,10 @@
+{
+  "type": "horrormod:torture",
+  "generator": {
+    "type": "horrormod:prison_island",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "horrormod:prison_island"
+    }
+  }
+}

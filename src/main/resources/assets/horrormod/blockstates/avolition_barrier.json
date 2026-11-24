@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "half=false": { "model": "horrormod:block/avolition_barrier" },
+    "half=true": { "model": "horrormod:block/avolition_barrier" }
+  }
+}

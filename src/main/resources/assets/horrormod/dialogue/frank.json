@@ -1,0 +1,49 @@
+{
+  "start": "hello",
+  "lines": {
+    "hello": {
+      "text": "Look at you. Come to see what real quality looks like?",
+      "responses": [
+        {
+          "text": "What are you selling?",
+          "next": "selling"
+        },
+        {
+          "text": "Where did you get all this?",
+          "next": "where"
+        },
+        {
+          "text": "Aren't you afraid of the Sandmen?",
+          "next": "sandmen"
+        },
+        {
+          "text": "No."
+        }
+      ]
+    },
+    "selling": {
+      "text": "Crank. Heroine. Things you won't find anywhere else. Ten emeralds, no discounts.",
+      "responses": []
+    },
+    "where": {
+      "text": "I go straight to the source. No middlemen. That's how you stay on top.",
+      "responses": []
+    },
+    "sandmen": {
+      "text": "Everybody's afraid of something. I just make sure it's not me they're looking at.",
+      "responses": [
+        {
+          "text": "Then who are they looking at?",
+          "next": "who_they"
+        },
+        {
+          "text": "Right."
+        }
+      ]
+    },
+    "who_they": {
+      "text": "You, if you're buying.",
+      "responses": []
+    }
+  }
+}

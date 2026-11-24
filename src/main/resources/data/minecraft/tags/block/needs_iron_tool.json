@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "horrormod:veinseep_deepslate"
+    "horrormod:veinseep_deepslate",
+    "horrormod:deadrock_ore"
   ]
 }

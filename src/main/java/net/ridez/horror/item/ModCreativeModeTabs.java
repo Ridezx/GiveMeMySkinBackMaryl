@@ -33,6 +33,10 @@ public class ModCreativeModeTabs {
                         output.accept(ModItems.gustav_spawn_egg.get());
                         output.accept(ModItems.walter_spawn_egg.get());
                         output.accept(ModItems.frank_spawn_egg.get());
+                        output.accept(ModItems.peter_spawn_egg.get());
+                        output.accept(ModItems.bjorn_spawn_egg.get());
+                        output.accept(ModItems.king_spawn_egg.get());
+                        output.accept(ModItems.mother_spawn_egg.get());
                         output.accept(ModItems.sandman_spawn_egg.get());
                         output.accept(ModItems.hollow_spawn_egg.get());
                         output.accept(ModItems.angel_spawn_egg.get());
@@ -49,6 +53,8 @@ public class ModCreativeModeTabs {
                         output.accept(ModBlocks.painted_sun.get());
                         output.accept(ModBlocks.painted_cloud.get());
                         output.accept(ModBlocks.painted_leaves.get());
+                        output.accept(ModBlocks.padded_wall.get());
+                        output.accept(ModBlocks.prison_exit.get());
                         output.accept(ModBlocks.painted_leaves_dark.get());
                         output.accept(ModBlocks.painted_bark.get());
                         output.accept(ModBlocks.painted_grass.get());
@@ -74,6 +80,7 @@ public class ModCreativeModeTabs {
                     .displayItems((itemDisplayParameters, output) -> {
                         output.accept(ModBlocks.veinseep.get());
                         output.accept(ModBlocks.veinseep_deepslate.get());
+                        output.accept(ModBlocks.deadrock_ore.get());
                         output.accept(ModItems.sweet_berry_bush.get());
                         output.accept(ModItems.berry_pile.get());
                         output.accept(ModItems.salt.get());
@@ -85,6 +92,8 @@ public class ModCreativeModeTabs {
                     .displayItems((itemDisplayParameters, output) -> {
                         output.accept(ModItems.aspiraton.get());
                         output.accept(ModItems.aspiraton_drop.get());
+                        output.accept(ModItems.deadrock.get());
+                        output.accept(ModItems.meteorite_pickaxe.get());
                         output.accept(ModItems.dust.get());
                         output.accept(ModItems.dust_ball.get());
                     }).build());

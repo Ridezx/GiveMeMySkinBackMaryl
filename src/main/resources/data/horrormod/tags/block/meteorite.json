@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "horrormod:deadrock_ore",
+    "minecraft:smooth_basalt",
+    "minecraft:blackstone",
+    "minecraft:basalt"
+  ]
+}

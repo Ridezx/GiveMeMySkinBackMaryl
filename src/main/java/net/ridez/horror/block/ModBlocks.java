@@ -15,9 +15,11 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.ridez.horror.HorrorMod;
+import net.ridez.horror.block.custom.AvolitionBarrierBlock;
 import net.ridez.horror.block.custom.MagicBlock;
 import net.ridez.horror.block.custom.PaintedSkyBlock;
 import net.ridez.horror.block.custom.PlayroomExitBlock;
+import net.ridez.horror.block.custom.PrisonExitBlock;
 import net.ridez.horror.block.custom.SpeedyCarBlock;
 import net.ridez.horror.fluid.ModFluids;
 import net.ridez.horror.item.ModItems;
@@ -39,6 +41,12 @@ public class ModBlocks {
     public static final RegistryObject<Block> avolition = registerBlock("avolition",
             ()-> new Block(BlockBehaviour.Properties.of()
                     .strength(55f).requiresCorrectToolForDrops()));
+
+    // Avolition's invisible ground and walls (see AvolitionBarrierBlock). No item: only the dimension places it.
+    public static final RegistryObject<Block> avolition_barrier = BLOCKS.register("avolition_barrier",
+            ()-> new AvolitionBarrierBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
+                    .strength(-1.0f, 3600000.0f).noLootTable().noOcclusion().isValidSpawn((s, l, p, e) -> false)
+                    .pushReaction(PushReaction.BLOCK)));
 
     // The way out of the Child's Playroom (see PlayroomExitBlock): nothing to stand on, can't be broken.
     public static final RegistryObject<Block> playroom_exit = registerBlock("playroom_exit",
@@ -65,6 +73,20 @@ public class ModBlocks {
     public static final RegistryObject<Block> painted_bark = registerBlock("painted_bark",
             ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN)
                     .strength(1.5f).requiresCorrectToolForDrops()));
+    // The Torture dimension's prison: its white padded walls.
+    public static final RegistryObject<Block> padded_wall = registerBlock("padded_wall",
+            ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
+                    .strength(0.8f).sound(SoundType.WOOL)));
+    // Deadrock Ore: only in the asteroids in the caves inside the Torture dimension's mountain. Needs an iron pickaxe;
+    // always drops exactly one Deadrock (Fortune adds nothing).
+    public static final RegistryObject<Block> deadrock_ore = registerBlock("deadrock_ore",
+            ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
+                    .strength(4.5f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE)));
+    // The way out of the Torture dimension (see PrisonExitBlock): the round portal past the end of the pier.
+    public static final RegistryObject<Block> prison_exit = registerBlock("prison_exit",
+            ()-> new PrisonExitBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission().strength(-1.0f, 3600000.0f).noLootTable().lightLevel(state -> 8)
+                    .pushReaction(PushReaction.BLOCK)));
     public static final RegistryObject<Block> painted_grass = registerBlock("painted_grass",
             ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.GRASS)
                     .strength(1.5f).requiresCorrectToolForDrops()));

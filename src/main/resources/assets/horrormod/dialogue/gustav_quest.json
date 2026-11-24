@@ -1,0 +1,62 @@
+{
+  "start": "beg",
+  "lines": {
+    "beg": {
+      "text": "Hey. You've got Dust on you, haven't you? I can tell. Please. Just a little.",
+      "responses": [
+        {
+          "text": "I thought you were the one buying.",
+          "next": "nothing"
+        },
+        {
+          "text": "What's wrong?",
+          "next": "nothing"
+        },
+        {
+          "text": "Not today."
+        },
+        {
+          "text": "...",
+          "next": "nothing"
+        }
+      ]
+    },
+    "nothing": {
+      "text": "I've got nothing left to give you. I've sold everything. Everything except this.",
+      "responses": [
+        {
+          "text": "What is it?",
+          "next": "dress"
+        },
+        {
+          "text": "Then I can't help you."
+        }
+      ]
+    },
+    "dress": {
+      "text": "A dress. It was hers. I've kept it all this time. I don't want to let it go, but I need it more than I need this. Five bricks, and it's yours.",
+      "responses": [
+        {
+          "text": "Deal.",
+          "next": "deal",
+          "action": "start_quest"
+        },
+        {
+          "text": "Keep it. It means something to you.",
+          "next": "keep"
+        },
+        {
+          "text": "I'll think about it."
+        }
+      ]
+    },
+    "deal": {
+      "text": "...Okay. It's in with the rest of what I've got. Just take it before I change my mind.",
+      "responses": []
+    },
+    "keep": {
+      "text": "It does. That's why it's worth something. Come back when you've got the Dust.",
+      "responses": []
+    }
+  }
+}

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Forge 1.21 has no event for drawing on the HUD (it was removed in 1.20.5). Before the HUD, the Toy Gun's scope
-// overlay (under the hotbar, like the spyglass's); after it, Odie's "Careful." flash on top. Both draw nothing
+// overlay (under the hotbar, like the spyglass's); after it, Odie's "Careful." flash and Avolition's fade on top. Both draw nothing
 // unless they're showing.
 @Mixin(Gui.class)
 public abstract class GuiMixin {
@@ -23,5 +23,6 @@ public abstract class GuiMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void horrormod$odieFlash(GuiGraphics pGuiGraphics, DeltaTracker pDeltaTracker, CallbackInfo ci) {
         OdieFlash.render(pGuiGraphics);
+        net.ridez.horror.client.AvolitionFade.render(pGuiGraphics);
     }
 }
