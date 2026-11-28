@@ -174,13 +174,6 @@ def world(p, bone, pose):
     R, t = transform(bone, pose)
     return add(mvec(R, p), t)
 
-def aim(pose, bone, direction):
-    """Turn a limb bone (which hangs along -y at rest) to point along a model-space direction (no twist)."""
-    parent_R, _ = transform(PARENT[bone], pose)
-    d = norm(mvec(mT(parent_R), direction))
-    rx_ = math.degrees(math.asin(max(-1.0, min(1.0, d[2]))))
-    rz_ = math.degrees(math.atan2(-d[0], -d[1]))
-    pose[bone] = (rx_, 0.0, rz_)
 
 def ik(shoulder, target, a, b, pole):
     """Elbow position for a two-bone limb from shoulder to target (lengths a, b), bending toward pole."""
@@ -214,12 +207,6 @@ def set_world_rotation(pose, bone, R_world):
     parent_R, _ = transform(PARENT[bone], pose)
     pose[bone] = euler(mmul(mT(parent_R), R_world))
 
-def blend(a, b, u):
-    out = {}
-    for k in set(a) | set(b):
-        va, vb = a.get(k, (0, 0, 0)), b.get(k, (0, 0, 0))
-        out[k] = tuple(va[i] + (vb[i] - va[i]) * u for i in range(3))
-    return out
 
 def smooth(u):
     u = max(0.0, min(1.0, u)); return u * u * (3 - 2 * u)
@@ -269,7 +256,6 @@ def frame_matrix(x_axis, y_axis):
     z_axis = cross(x_axis, y_axis)
     return [[x_axis[0], y_axis[0], z_axis[0]], [x_axis[1], y_axis[1], z_axis[1]], [x_axis[2], y_axis[2], z_axis[2]]]
 
-IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 def compose(a, b):
     """Transform a then... (R, t) pairs: compose(a, b) applies b first, then a."""
     return mmul(a[0], b[0]), add(mvec(a[0], b[1]), a[1])
@@ -342,8 +328,6 @@ def hand_for_hat(hat_world):
     """Where his right hand must be to hold the hat at hat_world."""
     return compose(hat_world, inverse(GRIP_G))
 
-def hand_resting(pose):
-    return transform("right_hand", pose)
 
 # ---------------------------------------------------------------- animations
 def idle_frame(t):

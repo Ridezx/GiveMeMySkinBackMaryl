@@ -4,6 +4,9 @@
                                      (lighter in the middle), the seams pressed in, a button where they cross
     textures/block/prison_exit.png (+ .mcmeta)  16x16, 12 frames: the way out, the round portal past the pier: a cold
                                      swirl of pale blue light (the Sandmen's flame) turning over deep navy
+    textures/block/alcatraz_portal.png (+ .mcmeta)  16x16, 12 frames: the way in, the portal in a Sandman compound's
+                                     evidence vault: the same swirl in a police light's red and blue, the two
+                                     trading places as it turns, over near-black
     textures/block/deadrock_ore.png  Deadrock Ore: dark, pitted asteroid rock (smooth basalt and tuff greys) with jagged
                                      shards of Deadrock set in it: pale, ashen, bone-grey, a faint violet sheen
     textures/item/deadrock.png       Deadrock: a jagged broken shard of it, pale ashen grey with a violet sheen,
@@ -47,6 +50,19 @@ def exit_frame(f):
             k = max(0.0, (wave + 2) / 4)                   # 0..1
             light = k ** 2.2
             c = (14 + 150 * light, 22 + 190 * light, 52 + 200 * light)
+            img.putpixel((x, y), tuple(min(255, int(v)) for v in c) + (215,))
+    return img
+
+def portal_frame(f):
+    img = Image.new("RGBA", (16, 16))
+    t = f / FRAMES
+    for y in range(16):
+        for x in range(16):
+            a, b = 2 * math.pi * x / 16, 2 * math.pi * y / 16
+            wave = math.sin(a + 0.8 * math.sin(b + 2 * math.pi * t)) + math.sin(b + 0.8 * math.sin(a - 2 * math.pi * t))
+            light = max(0.0, (wave + 2) / 4) ** 2.2
+            red = 0.5 + 0.5 * math.sin(a - b + 2 * math.pi * t)   # (which of the two lights is here: they swap round)
+            c = (12 + 230 * light * red, 8 + 30 * light, 20 + 235 * light * (1 - red))
             img.putpixel((x, y), tuple(min(255, int(v)) for v in c) + (215,))
     return img
 
@@ -144,4 +160,8 @@ if __name__ == "__main__":
     for f in range(FRAMES):
         sheet.paste(exit_frame(f), (0, 16 * f))
     sheet.save(os.path.join(TEX, "prison_exit.png"))
+    sheet = Image.new("RGBA", (16, 16 * FRAMES))
+    for f in range(FRAMES):
+        sheet.paste(portal_frame(f), (0, 16 * f))
+    sheet.save(os.path.join(TEX, "alcatraz_portal.png"))
 

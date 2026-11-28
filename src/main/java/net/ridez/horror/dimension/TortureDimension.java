@@ -48,16 +48,21 @@ public final class TortureDimension {
     }
 
     public static void sendIn(ServerPlayer pPlayer) {
+        sendIn(pPlayer, pPlayer.position(), pPlayer.getYRot());
+    }
+
+    // In, to be put back at pBack facing pYaw when they leave (a compound's portal: a little back from it).
+    public static void sendIn(ServerPlayer pPlayer, net.minecraft.world.phys.Vec3 pBack, float pYaw) {
         ServerLevel prison = pPlayer.server.getLevel(LEVEL);
         if (prison == null || isIn(pPlayer.level())) {
             return;
         }
         CompoundTag back = new CompoundTag();
         back.putString("Dimension", pPlayer.level().dimension().location().toString());
-        back.putDouble("X", pPlayer.getX());
-        back.putDouble("Y", pPlayer.getY());
-        back.putDouble("Z", pPlayer.getZ());
-        back.putFloat("Yaw", pPlayer.getYRot());
+        back.putDouble("X", pBack.x);
+        back.putDouble("Y", pBack.y);
+        back.putDouble("Z", pBack.z);
+        back.putFloat("Yaw", pYaw);
         pPlayer.getPersistentData().put(RETURN, back);
         keepBorder(prison);
         pPlayer.teleportTo(prison, PIER.x, PIER.y, PIER.z, 180.0F, 0.0F);      // facing north, up the pier to the gate

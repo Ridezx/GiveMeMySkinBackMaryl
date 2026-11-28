@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,turn=0": {
+      "model": "horrormod:block/wingback_chair"
+    },
+    "facing=north,turn=1": {
+      "model": "horrormod:block/wingback_chair_cw"
+    },
+    "facing=north,turn=2": {
+      "model": "horrormod:block/wingback_chair_ccw"
+    },
+    "facing=east,turn=0": {
+      "model": "horrormod:block/wingback_chair",
+      "y": 90
+    },
+    "facing=east,turn=1": {
+      "model": "horrormod:block/wingback_chair_cw",
+      "y": 90
+    },
+    "facing=east,turn=2": {
+      "model": "horrormod:block/wingback_chair_ccw",
+      "y": 90
+    },
+    "facing=south,turn=0": {
+      "model": "horrormod:block/wingback_chair",
+      "y": 180
+    },
+    "facing=south,turn=1": {
+      "model": "horrormod:block/wingback_chair_cw",
+      "y": 180
+    },
+    "facing=south,turn=2": {
+      "model": "horrormod:block/wingback_chair_ccw",
+      "y": 180
+    },
+    "facing=west,turn=0": {
+      "model": "horrormod:block/wingback_chair",
+      "y": 270
+    },
+    "facing=west,turn=1": {
+      "model": "horrormod:block/wingback_chair_cw",
+      "y": 270
+    },
+    "facing=west,turn=2": {
+      "model": "horrormod:block/wingback_chair_ccw",
+      "y": 270
+    }
+  }
+}

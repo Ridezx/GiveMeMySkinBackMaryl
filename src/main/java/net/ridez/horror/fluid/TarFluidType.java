@@ -23,9 +23,11 @@ import org.joml.Vector3f;
 
 import java.util.function.Consumer;
 
-// Tar behaves like lava (flow, movement, sounds, fog) but never burns or damages anything (and doesn't slow anyone
-// wearing Tactical Boots). It isn't in the
-// lava fluid tag on purpose: vanilla uses that tag to set entities on fire.
+// Tar flows like lava (flow, sounds, fog) but never burns. It sucks in whatever falls into it: no swimming or jumping
+// up through it, a slow pull down; you can only wade out at its edge. Stay in it too long and it starts to hurt, like
+// powder snow (TarEffects; the screen darkens at its edges, client/TarOverlay). Tactical Boots: none of that, you
+// walk through it as on dry ground. It isn't in the lava fluid tag on purpose: vanilla uses that tag to set entities
+// on fire.
 public class TarFluidType extends FluidType {
     // Its own animated textures (art/tools/fluid_textures.py), already near-black, so they're drawn untinted.
     private static final ResourceLocation STILL_TEXTURE = ResourceLocation.fromNamespaceAndPath(HorrorMod.MOD_ID, "block/tar_still");
@@ -66,7 +68,11 @@ public class TarFluidType extends FluidType {
             entity.setDeltaMovement(motion.x * friction * 0.91F, y * 0.98F, motion.z * friction * 0.91F);
             return true;
         }
-        boolean falling = entity.getDeltaMovement().y <= 0.0;
+        Vec3 in = entity.getDeltaMovement();
+        if (in.y > 0.0) {
+            entity.setDeltaMovement(in.x, 0.0, in.z);       // (no swimming or jumping up through it)
+        }
+        boolean falling = true;
         double startY = entity.getY();
         entity.moveRelative(0.02F, movementVector);
         entity.move(MoverType.SELF, entity.getDeltaMovement());
@@ -77,7 +83,7 @@ public class TarFluidType extends FluidType {
             entity.setDeltaMovement(entity.getDeltaMovement().scale(0.5));
         }
         if (gravity != 0.0) {
-            entity.setDeltaMovement(entity.getDeltaMovement().add(0.0, -gravity / 4.0, 0.0));
+            entity.setDeltaMovement(entity.getDeltaMovement().add(0.0, -gravity / 4.0 - 0.006, 0.0));   // (pulled down)
         }
         Vec3 motion = entity.getDeltaMovement();
         if (entity.horizontalCollision && entity.isFree(motion.x, motion.y + 0.6F - entity.getY() + startY, motion.z)) {

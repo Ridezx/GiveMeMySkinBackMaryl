@@ -8,24 +8,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 
-// The Heroine statue's shape, sculpted in art/tools/statue_design.py and exported by it (`export`) to
-// assets/horrormod/statues/heroine.bin: her head (made apart, to be turned round PIVOT) and the rest of her, in her own
-// units (she stands on y = 0, about 14 tall, facing +z), as quads with a smooth normal at each corner. Read once.
-final class HeroineStatue {
-    private static final String FILE = "/assets/horrormod/statues/heroine.bin";
+// A statue's shape, sculpted in art/tools/statue_design.py and exported by it (`export`) to
+// assets/horrormod/statues/<name>.bin: the Heroine (her head made apart, to be turned round its pivot, and the rest of
+// her; she stands on y = 0, about 14 tall, facing +z) and the Guardian's figure (all in the second mesh, standing in
+// front of his pylon's face at z = 0), in their own units, as quads with a smooth normal at each corner. Each read once.
+final class StatueModel {
+    static final String HEROINE = "heroine", GUARDIAN = "guardian";
+    private static final java.util.Map<String, StatueModel> LOADED = new java.util.HashMap<>();
 
     // A part of her: each quad as x y z nx ny nz at each of its four corners.
     static final class Mesh {
         final List<double[]> quads = new ArrayList<>();
     }
 
-    private static HeroineStatue loaded;
     final double pivotX, pivotY, pivotZ;
     final Mesh head, body;
 
-    private HeroineStatue(DataInputStream pIn) throws IOException {
+    private StatueModel(DataInputStream pIn) throws IOException {
         if (pIn.readInt() != 0x48535441 || pIn.readInt() != 1) {                 // ('HSTA', version 1)
-            throw new IOException("not a Heroine statue file");
+            throw new IOException("not a statue file");
         }
         this.pivotX = pIn.readFloat();
         this.pivotY = pIn.readFloat();
@@ -34,18 +35,21 @@ final class HeroineStatue {
         this.body = readMesh(pIn);
     }
 
-    static synchronized HeroineStatue get() {
-        if (loaded == null) {
-            try (InputStream raw = HeroineStatue.class.getResourceAsStream(FILE)) {
+    static synchronized StatueModel get(String pName) {
+        StatueModel model = LOADED.get(pName);
+        if (model == null) {
+            String file = "/assets/horrormod/statues/" + pName + ".bin";
+            try (InputStream raw = StatueModel.class.getResourceAsStream(file)) {
                 if (raw == null) {
-                    throw new IllegalStateException("missing " + FILE);
+                    throw new IllegalStateException("missing " + file);
                 }
-                loaded = new HeroineStatue(new DataInputStream(new GZIPInputStream(new BufferedInputStream(raw))));
+                model = new StatueModel(new DataInputStream(new GZIPInputStream(new BufferedInputStream(raw))));
             } catch (IOException e) {
-                throw new IllegalStateException("can't read " + FILE, e);
+                throw new IllegalStateException("can't read " + file, e);
             }
+            LOADED.put(pName, model);
         }
-        return loaded;
+        return model;
     }
 
     // Vertices (16-bit steps across the box round the part, then the normal as three signed bytes), then the quads (four

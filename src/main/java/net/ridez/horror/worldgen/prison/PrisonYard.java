@@ -312,6 +312,12 @@ final class PrisonYard {
         }
         this.set(40, G + 1, 64, slab(Blocks.DARK_OAK_SLAB, true));
         this.set(41, G + 1, 64, slab(Blocks.DARK_OAK_SLAB, true));
+        for (int b = 60; b <= 64; b++) {                                           // the way to his arena (for now)
+            for (int y = G + 1; y <= G + 4; y++) {
+                boolean frame = b == 60 || b == 64 || y == G + 4;
+                this.set(51, y, b, frame ? b(Blocks.POLISHED_BLACKSTONE_BRICKS) : b(net.ridez.horror.block.ModBlocks.arena_portal.get()));
+            }
+        }
         this.set(39, G + 5, 64, b(Blocks.WHITE_WOOL));                              // the warden's bed, upstairs
         this.set(40, G + 5, 64, b(Blocks.RED_WOOL));
         for (int a = 34; a <= 52; a++) {                                           // the garden: a hedge, flowers

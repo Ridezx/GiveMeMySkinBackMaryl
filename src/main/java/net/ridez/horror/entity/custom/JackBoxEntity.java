@@ -61,15 +61,27 @@ public class JackBoxEntity extends Entity {
         }
         CharacterData data = CharacterData.get(level.getServer());
         if (data.quest(QUEST) == CharacterData.QuestState.STARTED) {
-            ItemStack box = new ItemStack(ModItems.crank.get());
-            if (!player.getInventory().add(box)) {
-                player.drop(box, false);
-            }
-            data.setQuest(QUEST, CharacterData.QuestState.DONE);
-            this.discard();
+            this.takenBy(player);                                   // (wound later, in the hand: CrankItem)
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
+    }
+
+    // Picked up: the player takes the box (the Crank item), and it's gone from the stand.
+    public void takenBy(ServerPlayer pPlayer) {
+        if (!(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        CharacterData data = CharacterData.get(level.getServer());
+        if (data.quest(QUEST) != CharacterData.QuestState.STARTED) {
+            return;
+        }
+        ItemStack box = new ItemStack(ModItems.crank.get());
+        if (!pPlayer.getInventory().add(box)) {
+            pPlayer.drop(box, false);
+        }
+        data.setQuest(QUEST, CharacterData.QuestState.DONE);
+        this.discard();
     }
 
     // From the boy's screen's Finish: the box can be picked up now.

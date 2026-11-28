@@ -31,12 +31,6 @@ def jitter(c, amount=6):
     return tuple(max(0, min(255, v + d)) for v in c) + (255,)
 
 
-def fill(img, x0, y0, x1, y1, colour, amount=6):
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            img.putpixel((x, y), jitter(colour, amount))
-
-
 def box(img, ox, oy, w, h, d, colour_fn):
     """A model part's six faces, from its texture origin (vanilla layout), colour_fn(face, x, y) per pixel."""
     faces = {

@@ -36,16 +36,22 @@ Version pitfalls to watch for:
 Java (`src/main/java/net/ridez/horror/`):
 - `block/ModBlocks.java`: block registry. `registerBlock(..)` also registers the matching `BlockItem`.
 - `block/custom/`: custom block classes (e.g. `MagicBlock`).
+- `block/entity/`: block entities (`ModBlockEntities`). The Signpost: `block/custom/SignpostBlock` (drawn only by `client/SignpostRenderer`, a block entity renderer registered in `ModEntityRenderers`), `block/entity/SignpostBlockEntity` (finds the custom village in the Overworld, or the nearest village elsewhere, once, on the server, and sends it to clients); placed in the wild by `worldgen/configured_feature`/`placed_feature/signpost.json` (kept over 180 blocks from any village by `worldgen/FarFromVillagesFilter`, `horrormod:far_from_villages`) and `forge/biome_modifier/add_signposts.json`; textures from `art/tools/signpost_texture.py`.
 - `item/ModItems.java`: item registry.
 - `item/custom/`: custom item classes (e.g. `ChiselItem`).
 - `item/ModFoodProperties.java`: food definitions.
-- `item/ModCreativeModeTabs.java`: the mod's own creative tabs, the only tabs the mod's items are in (none go in vanilla tabs).
+- `item/ModCreativeModeTabs.java`: the mod's own creative tabs, the only tabs the mod's items are in (none go in vanilla tabs); the Everything tab lists every entry in `ModItems.ITEMS` itself (block items included), so new items show up there without adding them.
 - `client/`: client-only code (e.g. `ModSplashes`, the title-screen splash picker; `HorrorTitleScreen`, the mod's title screen, which replaces the vanilla one through `ScreenEvent.Opening`; `HorrorScreens`, the title screen's look everywhere else: its art behind every menu outside a world, and the world loading, saving and portal screens, through `ScreenEvent.Render.Pre`/`BackgroundRendered`).
 - `art/tools/item_textures.py`: draws the first versions of the item textures that were missing (16×16 pixel-art grids; Toy Gun, Heroine and Straw at 32×32, drawn from shapes; Rotted Pelt and Graft made from the Pelt picture). Run: `python3 art/tools/item_textures.py [names]`; it overwrites those files, so pass just the names to redo.
 - `art/tools/trader_textures.py`: paints the traders' skins (`textures/entity/<name>.png`, 64x64 in the vanilla villager layout, which their villager model uses) from the user's references; its docstring lists the layout's UV regions. Run: `python3 art/tools/trader_textures.py [names] [--preview out.png]`.
+- `art/tools/crank_model.py`: the Crank's 3D texture (`textures/item/crank_box.png`); the 3D box is built in code by `client/CrankItemRenderer`.
+- `art/tools/jack_in_the_box_art.py`: the jack-in-the-box's jacks (`textures/gui/jack/jack_happy.png`, `jack_evil.png`), drawn on his head when he pops.
+- Ending points: `quest/EndingPoints.java` (a player's points, deciding the good or bad ending), `quest/EndingPointsCommand.java` (`/endingpoints`, `/jackbox reset`).
 - `art/tools/fluid_textures.py`: paints the animated Nutrinon and Tar textures (`textures/block/<fluid>_still.png` 16×16 frames, `_flowing.png` 32×32 frames, plus `.mcmeta`); the fluid types draw them untinted.
 - `art/tools/speedy_car_texture.py`: paints `textures/block/speedy_car.png`; its docstring lists the texture regions the hand-written `models/block/speedy_car.json` uses (the box, its window and the car inside).
 - `art/tools/title_screen_art.py`: draws the title screen art (`textures/gui/title/name.png`, the mod name in dried-blood red, from `art/fonts/IMFellEnglish-Italic.ttf`, OFL licence alongside; `odie.png`, Odie's model tipping his hat, from `odie_model.py`; `blood_0..4.png`, the menu buttons' blood smears, each a strip of frames: the hover flowing in, then a sheen looping). Run: `python3 art/tools/title_screen_art.py` (needs Pillow; about a minute); re-run after changing Odie's model.
+- `art/tools/wingback_chair_model.py`: the wingback chair's three block models (square and turned either way).
+- `art/tools/poi_textures.py`: the structures' block textures (the wingback chair (and its blood-stained leather), the mirror, the Toy Gun mount, the arena portals) and the buses' paint; `art/tools/vault_textures.py`: the vault door and key.
 - `loot/`: global loot modifiers (`AddItemModifier` adds a drop, `LimitItemModifier` caps one; registered in `ModLootModifiers`).
 - `mixin/`: mixins, listed in `src/main/resources/horrormod.mixins.json` (loaded via `build.gradle` and the `--mixin.config` arg in `.vscode/launch.json`).
 - `entity/ModEntities.java`: entity registry (projectiles, traders) and their attributes; `entity/ModTrades.java`: each trader's trades; `entity/custom/`: entity classes. Renderers go in `client/` (`ModEntityRenderers`).
@@ -55,15 +61,20 @@ Java (`src/main/java/net/ridez/horror/`):
   - [Odie](docs/code/odie.md): entity, spawner, renderer, the "Careful." flash, model script.
   - [The Angel](docs/code/angel.md): entity and its states, renderer, model script.
   - [The Child's Playroom](docs/code/playroom.md): the dimension, the room's building and versioning, the dollhouse, rules and exit.
-  - [Alcatraz (the Torture dimension)](docs/code/alcatraz.md): the dimension, the island generator, the prison model and yard, caves, rules and exit.
+  - [Alcatraz (the Torture dimension)](docs/code/alcatraz.md): the dimension, the island generator, the prison model and yard, caves, rules and exit; the Sandman compound and its vault; the Best Warden's arena and its portals.
+  - [Overworld structures built in code](docs/code/structures.md): the shared `CodePiece` (and its direction convention), the unnamed man's house (both interiors, the start), the custom village (and where characters live), the Mecca Black Box (and holy-place spawns), the buses (and their renderer, the dead Skinwalkers), King's brother's cave.
   - [Avolition (the ending dimension)](docs/code/avolition.md): layout, building, rules, the client scene and renderer, the statues, the jack-in-the-box and the child.
   - [The Hollow](docs/code/hollow.md): entity, renderer, model script.
+  - [The unnamed man](docs/code/unnamed_man.md): his smooth mesh (not a box model) and its script, his renderer (IK arms, eyes that follow you), taking items from the Magic Block.
   - [The Sandman, her gear and Bleeding](docs/code/sandman.md): entity, bullet, spawner, record, renderer, model script; the vest, boots, Bleeding.
   - [Weapons (the Straw and the Toy Gun)](docs/code/weapons.md): the crossbow base and its animation mixins, the Toy Gun and its network messages and model.
-- `fluid/`: fluids (`ModFluids`; `TarFluidType`/`TarFluid`, `NutrinonFluidType`/`FlowingNutrinonFluid`). The liquid block is in `ModBlocks`, the bucket in `ModItems`.
-- `worldgen/`: custom world generation features (`TarPitFeature`, registered in `ModFeatures`). Data-driven worldgen is in `data/horrormod/worldgen/` and added to biomes by `data/horrormod/forge/biome_modifier/`.
+- `fluid/`: fluids (`ModFluids`; `TarFluidType`/`TarFluid`, `NutrinonFluidType`/`FlowingNutrinonFluid`; `TarEffects`, tar hurting whoever's stuck in it, with `client/TarOverlay` darkening the screen's edges). The liquid block is in `ModBlocks`, the bucket in `ModItems`.
+- `worldgen/`: custom world generation features (`TarPitFeature`, registered in `ModFeatures`). Structures built in code: `worldgen/compound/` (`CodePiece`, the base of every piece built in code; `ModStructures` registers all the structure types and pieces; the Sandman compound: `SandmanCompoundStructure` picks the spot, `SandmanCompoundPiece` builds it block by block; its vault door is `block/custom/VaultDoorBlock`, opened only by the Vault Key, textures from `art/tools/vault_textures.py`; data in `worldgen/structure/`, `structure_set/`, `tags/worldgen/biome/has_structure/`). Data-driven worldgen is in `data/horrormod/worldgen/` and added to biomes by `data/horrormod/forge/biome_modifier/`.
 - `sound/ModSounds.java`: the mod's sound events; what each plays is in `assets/horrormod/sounds.json` (vanilla sound files as placeholders for now; put recordings in `assets/horrormod/sounds/` and point the entry at them).
 - `recipe/`: custom recipe types (`ToolDamagingShapelessRecipe` for recipes that use up Scalpel durability).
+- One-off structures: `worldgen/OneOffPlaces.java` picks a dry spot for the custom village and King's brother's cave and builds each when a player comes near (`/oneoff where|build`); the unnamed man's house is built on first join by `worldgen/house/UnnamedHouse`. See [docs/code/structures.md](docs/code/structures.md).
+- The mod's places are kept clear of animals and of the litter of building them by `worldgen/PoiTidy.java`; `/overworld` (`dimension/OverworldCommand.java`) brings an operator back to the Overworld.
+- The unnamed man can be turned round in a browser: `art/viewer/index.html` (its data from `python3 art/tools/unnamed_man_model.py --viewer`; see [docs/code/unnamed_man.md](docs/code/unnamed_man.md)).
 - Holy places: `worldgen/HolyPlaces.java` (`near`/`inside`: in the grounds of a structure in the `horrormod:holy_places` tag, empty until the Mecca Black Box exists). Sandmen keep the peace near them (`SandmanEntity.nearHoly`), Skinwalkers won't go in (`SkinwalkerEntity.isHoly`).
 
 Resources (`src/main/resources/`):

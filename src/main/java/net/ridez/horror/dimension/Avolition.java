@@ -57,12 +57,31 @@ public final class Avolition {
         pPlayer.setPortalCooldown();
     }
 
-    // Back to the very beginning of the path (after falling off).
+    // Back to the very beginning of the path (after falling off); once the bad ending has begun (the path in walled
+    // off), back onto the plaza instead, facing the throne.
     public static void sendToStart(ServerPlayer pPlayer) {
         pPlayer.fallDistance = 0.0F;
         pPlayer.clearFire();
         pPlayer.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        pPlayer.teleportTo((ServerLevel) pPlayer.level(), ARRIVE.x, ARRIVE.y, ARRIVE.z, ARRIVE_YAW, 0.0F);
+        ServerLevel level = (ServerLevel) pPlayer.level();
+        if (AvolitionFinale.begun(level)) {
+            pPlayer.teleportTo(level, PLAZA_X, FLOOR, PLAZA_Z + 7, ARRIVE_YAW, 0.0F);
+        } else {
+            pPlayer.teleportTo(level, ARRIVE.x, ARRIVE.y, ARRIVE.z, ARRIVE_YAW, 0.0F);
+        }
+    }
+
+    // Back to the very beginning of the path from Heaven or Hell, keeping where they first came into Avolition from.
+    public static void sendToStartFrom(ServerPlayer pPlayer) {
+        ServerLevel level = pPlayer.server.getLevel(LEVEL);
+        if (level == null) {
+            return;
+        }
+        build(level);
+        pPlayer.fallDistance = 0.0F;
+        pPlayer.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        pPlayer.teleportTo(level, ARRIVE.x, ARRIVE.y, ARRIVE.z, ARRIVE_YAW, 0.0F);
+        pPlayer.setPortalCooldown();
     }
 
     // Out of Avolition: back where they went in (or to the world's spawn, if that's lost).
@@ -87,6 +106,9 @@ public final class Avolition {
     // The child in his chair: never saved (UnnamedChildEntity's type is noSave), so he's put back whenever someone is
     // in Avolition, the chair is loaded and he isn't there.
     public static void keepChild(ServerLevel pLevel) {
+        if (AvolitionFinale.boyGone(pLevel)) {
+            return;                                                 // (he's turned: the bad ending)
+        }
         BlockPos chair = BlockPos.containing(CHAIR_X, FLOOR, CHAIR_Z);
         if (!pLevel.isLoaded(chair) || !pLevel.getEntities(ModEntities.unnamed_child.get(), e -> true).isEmpty()) {
             return;
@@ -117,28 +139,116 @@ public final class Avolition {
     // ---------------------------------------------------------------- building it
     // Which version is built (kept with the dimension's saved data); an older one is cleared and built again.
     // Raise VERSION whenever the layout changes.
-    private static final int VERSION = 6;
+    private static final int VERSION = 9;
     // everything built lies in here (for clearing an older version)
     private static final int MIN_X = -330, MAX_X = 70, MIN_Z = -84, MAX_Z = 6, MIN_Y = FLOOR - 2, MAX_Y = FLOOR + 24;
 
+    // (what's built, and the dimension's generation: raised each time it's all reset, so everyone sees it light up again)
     private static class Built extends SavedData {
-        int version;
+        int version, generation;
 
         static Built load(CompoundTag pTag, HolderLookup.Provider pRegistries) {
             Built built = new Built();
             built.version = pTag.getInt("Version");
+            built.generation = pTag.getInt("Generation");
             return built;
         }
 
         @Override
         public CompoundTag save(CompoundTag pTag, HolderLookup.Provider pRegistries) {
             pTag.putInt("Version", this.version);
+            pTag.putInt("Generation", this.generation);
             return pTag;
         }
     }
 
+    private static Built built(ServerLevel pLevel) {
+        return pLevel.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Built::new, Built::load, null), "horrormod_avolition");
+    }
+
+    private static final String LIT = "horrormod_avolition_lit";
+
+    // Arriving: has this player seen it light up already (since it was last reset)? Their screen's told, along with
+    // whether the heaven side is gone (AvolitionArrive), and it's remembered that they've now seen it.
+    public static void arrived(ServerPlayer pPlayer) {
+        if (!(pPlayer.level() instanceof ServerLevel level) || !isIn(level)) {
+            return;
+        }
+        int generation = built(level).generation + 1;                // (0 in their data means never)
+        boolean lit = pPlayer.getPersistentData().getInt(LIT) == generation;
+        pPlayer.getPersistentData().putInt(LIT, generation);
+        net.ridez.horror.network.ModNetwork.sendToPlayer(pPlayer, new net.ridez.horror.network.ModNetwork.AvolitionArrive(lit,
+                AvolitionFinale.doorwayClosed(level), AvolitionFinale.begun(level)));
+    }
+
+    // Everything back as it was the first time (/avolitionreset): rebuilt, the bad ending undone, the jack-in-the-box
+    // back on its stand (locked again), and everyone sees it light up again; anyone in it is put back at the start.
+    public static void resetAll(ServerLevel pLevel) {
+        Built built = built(pLevel);
+        built.version = -1;
+        built.generation++;
+        built.setDirty();
+        AvolitionFinale.reset(pLevel);
+        build(pLevel);
+        net.ridez.horror.entity.CharacterData.get(pLevel.getServer()).setQuest(net.ridez.horror.entity.custom.JackBoxEntity.QUEST,
+                net.ridez.horror.entity.CharacterData.QuestState.NOT_STARTED);
+        for (ServerPlayer player : java.util.List.copyOf(pLevel.players())) {
+            sendToStart(player);
+            arrived(player);
+        }
+    }
+
+    // Where the heaven path and the path in from the start leave the plaza: walled across once the evil jack has popped
+    // (the hologram the player sees there up close, "Live with your actions", is drawn by the client:
+    // AvolitionRenderer), wide and high enough that nobody can jump round or over it; or open again. (Each: x0, z0,
+    // x1, z1.)
+    public static final double HEAVEN_WALL_X = PLAZA_X - PLAZA_R, ENTRY_WALL_Z = PLAZA_Z + PLAZA_R;
+    public static final double WALL_SPREAD = 5, WALL_HIGH = 8;
+    public static final double[][] FINALE_WALLS = {
+            {HEAVEN_WALL_X - 1, SIDE_Z0 - WALL_SPREAD, HEAVEN_WALL_X, SIDE_Z1 + WALL_SPREAD},
+            {ENTRY_X0 - WALL_SPREAD, ENTRY_WALL_Z, ENTRY_X1 + WALL_SPREAD, ENTRY_WALL_Z + 1}};
+
+    public static void wallHeavenPath(ServerLevel pLevel, boolean pUp) {
+        for (double[] w : FINALE_WALLS) {
+            if (pUp) {
+                wall(pLevel, w[0], w[1], w[2], w[3], FLOOR + WALL_HIGH);
+                continue;
+            }
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (int x = (int) Math.floor(w[0]); x < Math.ceil(w[2]); x++) {
+                for (int z = (int) Math.floor(w[1]); z < Math.ceil(w[3]); z++) {
+                    for (int y = FLOOR; y < FLOOR + WALL_HIGH; y++) {
+                        if (pLevel.getBlockState(at.set(x, y, z)).is(ModBlocks.avolition_barrier.get())) {   // (the ground's below)
+                            pLevel.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // On the heaven side's bridge or its landing?
+    public static boolean onHeavenSide(double pX, double pZ) {
+        return pX >= HEAVEN_X0 && pX <= HEAVEN_WALL_X && pZ >= SIDE_Z0 && pZ <= SIDE_Z1 || onDisc(pX, pZ, LANDING_X, LANDING_Z, LANDING_R);
+    }
+
+    // The heaven side (the long path, its landing and the doorway) gone into the void: no ground left under it.
+    public static void dropHeavenSide(ServerLevel pLevel) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        int edge = (int) Math.floor(PLAZA_X - PLAZA_R) - 1;
+        for (int x = MIN_X; x < edge; x++) {
+            for (int z = MIN_Z; z <= MAX_Z; z++) {
+                for (int y = MIN_Y; y <= MAX_Y; y++) {
+                    if (!pLevel.getBlockState(at.set(x, y, z)).isAir()) {
+                        pLevel.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+    }
+
     private static void build(ServerLevel pLevel) {
-        Built built = pLevel.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Built::new, Built::load, null), "horrormod_avolition");
+        Built built = built(pLevel);
         if (built.version == VERSION) {
             return;
         }
@@ -169,18 +279,30 @@ public final class Avolition {
                 }
             }
         }
-        // the archway's piers, and its opening (the way through isn't open yet)
+        // the archway's piers; its opening is the way to Hell (AvolitionEnding: stepping into the portal there), walled
+        // only behind it
         for (double[] pier : piers()) {
             wall(pLevel, pier[0], pier[1], pier[2], pier[3], ARCH_SPRING + 2);
         }
-        wall(pLevel, PORTAL_X, OPEN_Z0, PORTAL_X + 1, OPEN_Z1, ARCH_SPRING + ARCH_RI);
-        // the wall of the doorway of light, doorway and all (that way isn't open yet either)
-        wall(pLevel, GATE_X0, GATE_Z0, GATE_X1, GATE_Z1, FLOOR + GATE_H);
+        wall(pLevel, ARCH_X1, OPEN_Z0, ARCH_X1 + 1, OPEN_Z1, ARCH_SPRING + ARCH_RI);
+        // the wall of the doorway of light round its doorway, the way to Heaven (walled only behind it)
+        wall(pLevel, GATE_X0, GATE_Z0, GATE_X1, DOOR_Z0, FLOOR + GATE_H);
+        wall(pLevel, GATE_X0, DOOR_Z1, GATE_X1, GATE_Z1, FLOOR + GATE_H);
+        wallFrom(pLevel, GATE_X0, DOOR_Z0, GATE_X1, DOOR_Z1, FLOOR + (int) DOOR_H, FLOOR + GATE_H);
+        wall(pLevel, GATE_X0 - 1, DOOR_Z0, GATE_X0, DOOR_Z1, FLOOR + DOOR_H);
         // the throne (its seat, and its tall back), on the dais
         wallFrom(pLevel, CHAIR_X - 0.5, CHAIR_Z - 0.5, CHAIR_X + 0.5, CHAIR_Z + 0.5, FLOOR + (int) DAIS_H, FLOOR + (int) DAIS_H + 1);
         wallFrom(pLevel, CHAIR_X - 0.5, CHAIR_Z - 1.5, CHAIR_X + 0.5, CHAIR_Z - 0.5, FLOOR + (int) DAIS_H, FLOOR + (int) DAIS_H + 5);
         // light (only entities and hands see it; the stone is lit by the client): a little at the start and round the
         // chair, then more and more along the last stretch of the long path, full on the landing
+        // (and enough everywhere you can walk that the player's own arms, and what they hold, aren't pitch black)
+        for (int x = MIN_X; x <= MAX_X; x += 4) {
+            for (int z = MIN_Z; z <= MAX_Z; z += 4) {
+                if (walkable(x + 0.5, z + 0.5) && daisHeight(x + 0.5, z + 0.5) == 0) {
+                    light(pLevel, x, FLOOR + 2, z, 11);
+                }
+            }
+        }
         light(pLevel, 0, FLOOR + 2, 1, 5);
         for (Lamp lamp : lamps()) {                                    // (under the hanging lamps)
             light(pLevel, (int) Math.floor(lamp.x()), FLOOR + 2, (int) Math.floor(lamp.z()), 7);
@@ -197,9 +319,33 @@ public final class Avolition {
         }
         built.version = VERSION;
         built.setDirty();
+        if (AvolitionFinale.doorwayClosed(pLevel)) {
+            dropHeavenSide(pLevel);                                 // (it stays gone)
+        }
+        if (AvolitionFinale.begun(pLevel)) {
+            wallHeavenPath(pLevel, true);                           // (and stays walled off)
+        }
     }
 
     // Invisible wall: every block whose middle is inside the box (x0..x1, z0..z1), from the floor up to pTop.
+    // The doorway of light walled up (it has crumbled: AvolitionFinale) or open again.
+    public static void wallDoorway(ServerLevel pLevel, boolean pClosed) {
+        if (pClosed) {
+            wall(pLevel, GATE_X0, DOOR_Z0, GATE_X1, DOOR_Z1, FLOOR + DOOR_H);
+        } else {
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (int x = (int) Math.floor(GATE_X0); x < Math.ceil(GATE_X1); x++) {
+                for (int z = (int) Math.floor(DOOR_Z0); z < Math.ceil(DOOR_Z1); z++) {
+                    for (int y = FLOOR; y < FLOOR + DOOR_H; y++) {
+                        if (pLevel.getBlockState(at.set(x, y, z)).is(ModBlocks.avolition_barrier.get())) {
+                            pLevel.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static void wall(ServerLevel pLevel, double pX0, double pZ0, double pX1, double pZ1, double pTop) {
         wallFrom(pLevel, pX0, pZ0, pX1, pZ1, FLOOR, pTop);
     }

@@ -16,8 +16,7 @@ import java.util.Optional;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 
-// Holy places: the structures in the horrormod:holy_places tag (the Mecca Black Box and the like, once they're built;
-// the tag is empty until then). Their grounds count, not just their buildings. Sandmen keep the peace around them;
+// Holy places: the structures in the horrormod:holy_places tag (the Mecca Black Box, so far). Their grounds count, not just their buildings. Sandmen keep the peace around them;
 // Skinwalkers won't go into them; Hollows haunt them.
 public class HolyPlaces {
     public static final TagKey<Structure> TAG = TagKey.create(Registries.STRUCTURE,

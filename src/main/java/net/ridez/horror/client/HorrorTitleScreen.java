@@ -231,15 +231,21 @@ public class HorrorTitleScreen extends Screen {
     // Hovered (or selected with the keyboard) the blood flows: it brightens to a wet red, creeps a little further
     // out and its drips run down, then a sheen keeps gliding along it until the pointer leaves, when it settles
     // back; the text slides in a little. Greyed out (Multiplayer when it's disabled), the smear is faint.
-    private static class MenuButton extends Button {
+    // (also used by TraderChoiceScreen, so talking to a character has the main menu's look)
+    static class MenuButton extends Button {
         private final ResourceLocation blood;
         private float flow;
         private long lastMillis;
         private float sheenMillis;
+        boolean centred;                                    // (its words in the middle of the smear, not at its start)
+        // (where the middle of each smear is across its button, measured from blood_0..4.png: a smear starts at the left)
+        private static final float[] SMEAR_MIDDLE = {0.376F, 0.383F, 0.372F, 0.479F, 0.459F};
+        final float smearMiddle;
 
         MenuButton(int pIndex, Component pMessage, OnPress pOnPress) {
             super(0, 0, MENU_WIDTH, MENU_HEIGHT, pMessage, pOnPress, DEFAULT_NARRATION);
             this.blood = BLOOD[pIndex % BLOOD.length];
+            this.smearMiddle = SMEAR_MIDDLE[pIndex % SMEAR_MIDDLE.length];
         }
 
         @Override
@@ -268,7 +274,8 @@ public class HorrorTitleScreen extends Screen {
             RenderSystem.disableBlend();
             Font font = Minecraft.getInstance().font;
             int text = !this.active ? 0x6A5A5A : lit ? 0xFFF0E6 : 0xD8C4BC;
-            pGuiGraphics.drawString(font, this.getMessage(), x0 + 12 + Math.round(4 * this.flow), y0 + (h - 8) / 2, text | 0xFF000000);
+            int tx = this.centred ? x0 + Math.round(w * this.smearMiddle) - font.width(this.getMessage()) / 2 : x0 + 12 + Math.round(4 * this.flow);
+            pGuiGraphics.drawString(font, this.getMessage(), tx, y0 + (h - 8) / 2, text | 0xFF000000);
         }
     }
 

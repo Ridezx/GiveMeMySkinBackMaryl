@@ -27,7 +27,7 @@ public class JackBoxRenderer extends EntityRenderer<JackBoxEntity> {
     @Override
     public void render(JackBoxEntity pEntity, float pYaw, float pPartialTick, PoseStack pPose, MultiBufferSource pBuffers, int pLight) {
         pPose.pushPose();
-        pPose.translate(0, 0.28, 0);
+        pPose.translate(0, 0.21, 0);                                    // (the 3D box's foot on the stand)
         pPose.mulPose(Axis.YP.rotationDegrees(180));
         pPose.scale(0.62F, 0.62F, 0.62F);
         int light = (int) (12 * AvolitionRenderer.revealAt(pEntity.getX(), pEntity.getZ()));

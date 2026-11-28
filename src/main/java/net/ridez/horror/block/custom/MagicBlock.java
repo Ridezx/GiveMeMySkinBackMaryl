@@ -19,7 +19,18 @@ import net.ridez.horror.item.ModItems;
 
 import java.util.List;
 
+// A small red table stand (models/block/magic_block.json: a top on a stem and a foot), beside the unnamed man's chair:
+// what's put on it, he takes (entity/custom/UnnamedManEntity).
 public class MagicBlock extends Block {
+    private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE = net.minecraft.world.phys.shapes.Shapes.or(
+            Block.box(1, 12, 1, 15, 16, 15), Block.box(6, 2, 6, 10, 12, 10), Block.box(3, 0, 3, 13, 2, 13));
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState pState, net.minecraft.world.level.BlockGetter pLevel, BlockPos pPos,
+                                                                 net.minecraft.world.phys.shapes.CollisionContext pContext) {
+        return SHAPE;
+    }
+
     public MagicBlock(Properties p_49795_) {
         super(p_49795_);
     }

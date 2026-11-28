@@ -18,10 +18,15 @@ public class ModEntityRenderers {
 
         event.registerEntityRenderer(ModEntities.skinwalker.get(), SkinwalkerRenderer::new);
         event.registerEntityRenderer(ModEntities.odie.get(), OdieRenderer::new);
+        event.registerEntityRenderer(ModEntities.unnamed_man.get(), UnnamedManRenderer::new);
         event.registerEntityRenderer(ModEntities.sandman.get(), SandmanRenderer::new);
         event.registerEntityRenderer(ModEntities.sandman_bullet.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.hollow.get(), HollowRenderer::new);
         event.registerEntityRenderer(ModEntities.angel.get(), AngelRenderer::new);
+        event.registerBlockEntityRenderer(net.ridez.horror.block.entity.ModBlockEntities.signpost.get(), SignpostRenderer::new);
+        event.registerBlockEntityRenderer(net.ridez.horror.block.entity.ModBlockEntities.toy_gun_mount.get(), ToyGunMountRenderer::new);
+        event.registerBlockEntityRenderer(net.ridez.horror.block.entity.ModBlockEntities.bus.get(), BusRenderer::new);
+        event.registerEntityRenderer(ModEntities.dead_skinwalker.get(), DeadSkinwalkerRenderer::new);
         event.registerEntityRenderer(ModEntities.unnamed_child.get(), UnnamedChildRenderer::new);
         event.registerEntityRenderer(ModEntities.jack_in_the_box.get(), JackBoxRenderer::new);
 

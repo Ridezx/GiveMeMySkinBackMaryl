@@ -14,6 +14,16 @@ public class ModCreativeModeTabs {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, HorrorMod.MOD_ID);
 
+    // Every item and block the mod adds, in one tab (the other tabs sort them by kind).
+    public static final RegistryObject<CreativeModeTab> give_me_my_skin_back_maryl_all_tab = CREATIVE_MODE_TABS.register("give_me_my_skin_back_maryl_all_tab",
+            () -> CreativeModeTab.builder().icon(() -> new ItemStack(ModItems.heroine.get()))
+                    .title(Component.translatable("creativetab.horrormod.give_me_my_skin_back_maryl_all"))
+                    .displayItems((itemDisplayParameters, output) -> {
+                        for (RegistryObject<net.minecraft.world.item.Item> item : ModItems.ITEMS.getEntries()) {
+                            output.accept(item.get());
+                        }
+                    }).build());
+
     public static final RegistryObject<CreativeModeTab> give_me_my_skin_back_maryl_items_tab = CREATIVE_MODE_TABS.register("give_me_my_skin_back_maryl_items_tab",
             () -> CreativeModeTab.builder().icon(() -> new ItemStack(ModItems.heroine.get()))
                     .title(Component.translatable("creativetab.horrormod.give_me_my_skin_back_maryl_items"))
@@ -29,6 +39,7 @@ public class ModCreativeModeTabs {
                         output.accept(ModBlocks.speedy_car.get());
                         output.accept(ModItems.holy_text.get());
                         output.accept(ModItems.her_favorite_dress.get());
+                        output.accept(ModItems.vault_key.get());
                         output.accept(ModItems.skinwalker_spawn_egg.get());
                         output.accept(ModItems.gustav_spawn_egg.get());
                         output.accept(ModItems.walter_spawn_egg.get());
@@ -55,12 +66,23 @@ public class ModCreativeModeTabs {
                         output.accept(ModBlocks.painted_leaves.get());
                         output.accept(ModBlocks.padded_wall.get());
                         output.accept(ModBlocks.prison_exit.get());
+                        output.accept(ModBlocks.alcatraz_portal.get());
+                        output.accept(ModBlocks.vault_door.get());
+                        output.accept(ModBlocks.vault_wall.get());
+                        output.accept(ModBlocks.vault_frame.get());
+                        output.accept(ModBlocks.wingback_chair.get());
+                        output.accept(ModBlocks.mirror.get());
+                        output.accept(ModBlocks.dim_lantern.get());
+                        output.accept(ModBlocks.toy_gun_mount.get());
+                        output.accept(ModBlocks.arena_portal.get());
+                        output.accept(ModBlocks.arena_exit.get());
                         output.accept(ModBlocks.painted_leaves_dark.get());
                         output.accept(ModBlocks.painted_bark.get());
                         output.accept(ModBlocks.painted_grass.get());
                         output.accept(ModBlocks.dustbricks.get());
                         output.accept(ModBlocks.aspiraton_block.get());
                         output.accept(ModBlocks.mytoma.get());
+                        output.accept(ModBlocks.signpost.get());
                     }).build());
 
     public static final RegistryObject<CreativeModeTab> give_me_my_skin_back_maryl_tools_tab = CREATIVE_MODE_TABS.register("give_me_my_skin_back_maryl_tools_tab",

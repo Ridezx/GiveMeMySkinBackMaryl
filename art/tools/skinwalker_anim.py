@@ -810,7 +810,6 @@ def aim(pose, bone, d):
 # splayed out behind like a lizard's, pushing. The hands and feet are placed on the ground and the elbows and
 # knees solved to reach them (ik_joint), diagonal pairs moving together, while the spine snakes side to side.
 PRONE = mirror(P(hips=-90, neck=-4, head=82))
-PRONE_STRIDE = 16.0            # how far each hand and foot travels back along the ground per cycle (px)
 PRONE_STANCE = 0.6             # share of the cycle a hand or foot is planted
 
 def body_lift(pose):

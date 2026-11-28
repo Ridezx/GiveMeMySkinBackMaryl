@@ -73,6 +73,31 @@ public class ModNetwork {
             .decoder(JackBoxFinish::decode)
             .consumerMainThread(JackBoxFinish::handle)
             .add()
+            .messageBuilder(OpenCrank.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(OpenCrank::encode)
+            .decoder(OpenCrank::decode)
+            .consumerMainThread(OpenCrank::handle)
+            .add()
+            .messageBuilder(CrankDone.class, NetworkDirection.PLAY_TO_SERVER)
+            .encoder(CrankDone::encode)
+            .decoder(CrankDone::decode)
+            .consumerMainThread(CrankDone::handle)
+            .add()
+            .messageBuilder(AvolitionArrive.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(AvolitionArrive::encode)
+            .decoder(AvolitionArrive::decode)
+            .consumerMainThread(AvolitionArrive::handle)
+            .add()
+            .messageBuilder(FinaleSubtitle.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(FinaleSubtitle::encode)
+            .decoder(FinaleSubtitle::decode)
+            .consumerMainThread(FinaleSubtitle::handle)
+            .add()
+            .messageBuilder(FinaleEffect.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(FinaleEffect::encode)
+            .decoder(FinaleEffect::decode)
+            .consumerMainThread(FinaleEffect::handle)
+            .add()
             .messageBuilder(AvolitionFade.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(AvolitionFade::encode)
             .decoder(AvolitionFade::decode)
@@ -199,6 +224,97 @@ public class ModNetwork {
         }
     }
 
+    // The Crank (the jack-in-the-box) used in the hand: wind it (client/CrankScreen), its jack happy or evil by the
+    // player's ending points.
+    public record OpenCrank(boolean good) {
+        void encode(FriendlyByteBuf pBuf) {
+            pBuf.writeBoolean(this.good);
+        }
+
+        static OpenCrank decode(FriendlyByteBuf pBuf) {
+            return new OpenCrank(pBuf.readBoolean());
+        }
+
+        void handle(CustomPayloadEvent.Context pContext) {
+            net.ridez.horror.client.CrankScreen.open(this.good);   // (only ever handled in the player's game)
+        }
+    }
+
+    // ...and wound till its jack popped: in Avolition, an evil jack starts the bad ending (AvolitionFinale).
+    public record CrankDone() {
+        void encode(FriendlyByteBuf pBuf) {
+        }
+
+        static CrankDone decode(FriendlyByteBuf pBuf) {
+            return new CrankDone();
+        }
+
+        void handle(CustomPayloadEvent.Context pContext) {
+            ServerPlayer player = pContext.getSender();
+            if (player != null) {
+                net.minecraft.world.item.ItemStack held = player.getMainHandItem();   // (once it has popped, it's gone)
+                if (held.is(net.ridez.horror.item.ModItems.crank.get())) {
+                    held.shrink(1);
+                }
+                net.ridez.horror.dimension.AvolitionFinale.jackPopped(player);
+            }
+        }
+    }
+
+    // Arriving in Avolition: whether this player has seen it light up already (then it's simply lit), and whether its
+    // heaven side has fallen away (the bad ending).
+    public record AvolitionArrive(boolean lit, boolean heavenGone, boolean walled) {
+        void encode(FriendlyByteBuf pBuf) {
+            pBuf.writeBoolean(this.lit);
+            pBuf.writeBoolean(this.heavenGone);
+            pBuf.writeBoolean(this.walled);
+        }
+
+        static AvolitionArrive decode(FriendlyByteBuf pBuf) {
+            return new AvolitionArrive(pBuf.readBoolean(), pBuf.readBoolean(), pBuf.readBoolean());
+        }
+
+        void handle(CustomPayloadEvent.Context pContext) {
+            net.ridez.horror.client.AvolitionRenderer.arrive(this.lit, this.heavenGone);
+            net.ridez.horror.client.FinaleOverlay.wallUp = this.walled;
+        }
+    }
+
+    // The finale: a line said (a subtitle over the world: who's speaking, the words, how long, how distorted 0..1).
+    public record FinaleSubtitle(String speaker, String text, int ticks, float distortion) {
+        void encode(FriendlyByteBuf pBuf) {
+            pBuf.writeUtf(this.speaker);
+            pBuf.writeUtf(this.text);
+            pBuf.writeVarInt(this.ticks);
+            pBuf.writeFloat(this.distortion);
+        }
+
+        static FinaleSubtitle decode(FriendlyByteBuf pBuf) {
+            return new FinaleSubtitle(pBuf.readUtf(), pBuf.readUtf(), pBuf.readVarInt(), pBuf.readFloat());
+        }
+
+        void handle(CustomPayloadEvent.Context pContext) {
+            net.ridez.horror.client.FinaleOverlay.say(this.speaker, this.text, this.ticks, this.distortion);
+        }
+    }
+
+    // The finale's moments: the heaven path walled off, the heaven gate crumbling, "run", and all of it undone (testing).
+    public enum FinaleEffect {
+        WALL, HEAVEN_CRUMBLES, RUN, RESET;
+
+        void encode(FriendlyByteBuf pBuf) {
+            pBuf.writeEnum(this);
+        }
+
+        static FinaleEffect decode(FriendlyByteBuf pBuf) {
+            return pBuf.readEnum(FinaleEffect.class);
+        }
+
+        void handle(CustomPayloadEvent.Context pContext) {
+            net.ridez.horror.client.FinaleOverlay.effect(this);
+        }
+    }
+
     // Avolition: the player fell off a path; their screen fades to black while they're put back at the start.
     public enum AvolitionFade {
         FALL;
@@ -233,7 +349,7 @@ public class ModNetwork {
     }
 
     public enum QuestRequest {
-        OPEN;
+        OPEN, START_MAIN;
 
         void encode(FriendlyByteBuf pBuf) {
             pBuf.writeEnum(this);
@@ -246,6 +362,9 @@ public class ModNetwork {
         void handle(CustomPayloadEvent.Context pContext) {
             ServerPlayer player = pContext.getSender();
             if (player != null) {
+                if (this == START_MAIN) {                               // (the quest menu's Start button)
+                    net.ridez.horror.quest.QuestBook.startMain(player.server);
+                }
                 sendToPlayer(player, new QuestData(net.ridez.horror.quest.QuestBook.states(player.server)));
             }
         }

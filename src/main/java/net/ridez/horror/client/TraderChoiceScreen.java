@@ -10,15 +10,17 @@ import net.ridez.horror.network.ModNetwork;
 import java.util.ArrayList;
 import java.util.List;
 
-// Right-clicking a trader: the trader's name and the buttons Talk, Trade (unless he has nothing to trade) and Quest
-// (when he has a quest for the players), below the middle of the screen, with the world left clear behind them (the trader turned to face
-// the player). Escape, or walking off, lets the trader go.
+// Right-clicking a trader: the trader's name, and under it the buttons Talk, Trade (unless he has nothing to trade),
+// Quest (when he has a quest for the players) and Close, one above the other with a sliver of space between, in the
+// main menu's look (HorrorTitleScreen.MenuButton: the blood smear that flows under the pointer), with the world left
+// clear behind them (the trader turned to face the player). Close, Escape, or walking off lets the trader go.
 public class TraderChoiceScreen extends Screen {
-    private static final int BUTTON_WIDTH = 90, BUTTON_HEIGHT = 20, GAP = 8;
+    private static final int BUTTON_WIDTH = 150, BUTTON_HEIGHT = 20, GAP = 3, NAME_SPACE = 26;
     private final TraderEntity trader;
     private final boolean trades;
     private final boolean quest;
     private boolean handedOn;                                  // (Talk or Trade took over: the trader stays held)
+    private int top;
 
     public TraderChoiceScreen(TraderEntity pTrader, boolean pTrades, boolean pQuest) {
         super(pTrader.getDisplayName());
@@ -30,18 +32,24 @@ public class TraderChoiceScreen extends Screen {
     @Override
     protected void init() {
         List<Button> buttons = new ArrayList<>();
-        buttons.add(Button.builder(Component.translatable("gui.horrormod.trader.talk"), b -> this.talk("")).build());
+        int index = 0;
+        buttons.add(new HorrorTitleScreen.MenuButton(index++, Component.translatable("gui.horrormod.trader.talk"), b -> this.talk("")));
         if (this.trades) {
-            buttons.add(Button.builder(Component.translatable("gui.horrormod.trader.trade"), b -> this.trade()).build());
+            buttons.add(new HorrorTitleScreen.MenuButton(index++, Component.translatable("gui.horrormod.trader.trade"), b -> this.trade()));
         }
         if (this.quest) {
-            buttons.add(Button.builder(Component.translatable("gui.horrormod.trader.quest"), b -> this.talk("_quest")).build());
+            buttons.add(new HorrorTitleScreen.MenuButton(index++, Component.translatable("gui.horrormod.trader.quest"), b -> this.quest()));
         }
-        int x = this.width / 2 - (buttons.size() * BUTTON_WIDTH + (buttons.size() - 1) * GAP) / 2;
-        for (Button button : buttons) {
-            button.setRectangle(BUTTON_WIDTH, BUTTON_HEIGHT, x, this.height / 2 + 40);
+        buttons.add(new HorrorTitleScreen.MenuButton(index, Component.translatable("gui.horrormod.trader.close"), b -> this.onClose()));
+        // low on the screen, under the character: his name, then the buttons
+        int stack = buttons.size() * (BUTTON_HEIGHT + GAP) - GAP;
+        this.top = this.height - 36 - stack - NAME_SPACE;
+        int y = this.top + NAME_SPACE;
+        int x = this.width / 2 - Math.round(BUTTON_WIDTH * 0.4F);       // (one column, about the screen's middle: the smears
+        for (Button button : buttons) {                                 //  are different lengths, so the words start together)
+            button.setRectangle(BUTTON_WIDTH, BUTTON_HEIGHT, x, y);
             this.addRenderableWidget(button);
-            x += BUTTON_WIDTH + GAP;
+            y += BUTTON_HEIGHT + GAP;
         }
     }
 
@@ -49,6 +57,16 @@ public class TraderChoiceScreen extends Screen {
     private void talk(String pConversation) {
         this.handedOn = true;
         this.minecraft.setScreen(new TraderDialogueScreen(this.trader, pConversation));
+    }
+
+    // Quest: its conversation, if it has one (dialogue/<trader>_quest.json); otherwise the quest starts straight away.
+    private void quest() {
+        if (TraderDialogue.load(net.minecraft.world.entity.EntityType.getKey(this.trader.getType()), "_quest") != null) {
+            this.talk("_quest");
+            return;
+        }
+        ModNetwork.sendToServer(new ModNetwork.TraderAction(this.trader.getId(), ModNetwork.TraderAction.Choice.START_QUEST));
+        this.onClose();
     }
 
     private void trade() {
@@ -73,8 +91,9 @@ public class TraderChoiceScreen extends Screen {
 
     @Override
     public void render(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+        TraderTalkClient.face(this.trader);                         // (the view turning to them)
         super.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
-        pGuiGraphics.drawCenteredString(this.font, this.title, this.width / 2, this.height / 2 + 26, TraderDialogueScreen.NAME);
+        TraderDialogueScreen.drawName(pGuiGraphics, this.font, this.title, this.width / 2, this.top, 2.0F);
     }
 
     @Override

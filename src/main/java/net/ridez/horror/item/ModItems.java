@@ -1,12 +1,9 @@
 package net.ridez.horror.item;
 
 import net.ridez.horror.item.custom.MeteoritePickaxeItem;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraft.world.item.ArmorItem;
 import net.ridez.horror.item.custom.ClothStrapItem;
@@ -26,7 +23,6 @@ import net.ridez.horror.item.custom.ScalpelItem;
 import net.ridez.horror.item.custom.StrawItem;
 import net.ridez.horror.item.custom.ToyGunItem;
 
-import java.util.List;
 
 public class ModItems {
     public static final DeferredRegister<Item> ITEMS =
@@ -49,7 +45,7 @@ public class ModItems {
     public static final RegistryObject<Item> toy_gun = ITEMS.register("toy_gun",
             ()->new ToyGunItem(new Item.Properties().durability(150)));
     public static final RegistryObject<Item> crank = ITEMS.register("crank",
-            ()->new Item(new Item.Properties()));
+            ()->new net.ridez.horror.item.custom.CrankItem(new Item.Properties()));
     public static final RegistryObject<Item> salt = ITEMS.register("salt",
             ()->new Item(new Item.Properties()));
     public static final RegistryObject<Item> holy_text = ITEMS.register("holy_text",
@@ -111,6 +107,9 @@ public class ModItems {
             () -> new BerryBushItem(new Item.Properties()));
     public static final RegistryObject<Item> berry_pile = ITEMS.register("berry_pile",
             () -> new Item(new Item.Properties()));
+    // Opens the Sandman compound's vault door. A quest item later; for now Sandmen drop it now and then.
+    public static final RegistryObject<Item> vault_key = ITEMS.register("vault_key",
+            () -> new Item(new Item.Properties().stacksTo(1)));
 
 
 

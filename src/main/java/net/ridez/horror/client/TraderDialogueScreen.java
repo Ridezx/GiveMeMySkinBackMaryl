@@ -15,17 +15,17 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-// Talking to a trader, RPG style: a dark box along the bottom of the screen (the world and the trader, facing the
-// player, left clear above it) with the trader's name, his line typed out letter by letter, and then the player's
-// responses (up to four), numbered. Clicking a response (or pressing its number) brings up his reply, and so on until
+// Talking to a trader, like a film's subtitles (after Baldur's Gate 3): no boxes, only words over the world, low on
+// the screen (the trader, facing the player, left clear above): his name, his line centred under it, typed out letter
+// by letter, and then the player's responses (up to four) under that, numbered. Clicking a response (or pressing its number) brings up his reply, and so on until
 // the conversation ends. Clicking (or Space / Enter) while he's still speaking shows the whole line at once. The lines
 // come from TraderDialogue. Escape, or walking off, ends it and lets the trader go.
 public class TraderDialogueScreen extends Screen {
-    static final int NAME = 0xFFA0262A;
-    private static final int PANEL = 0xE60C0909, PANEL_EDGE = 0xFF5A1414;
-    private static final int TEXT = 0xFFD8C4BC, RESPONSE = 0xFF9A8A86, RESPONSE_LIT = 0xFFFFF0E6;
-    private static final int MAX_WIDTH = 380, PAD = 10, NUMBER_WIDTH = 14, RESPONSE_GAP = 3, BOTTOM_MARGIN = 16;
-    private static final float CHARS_PER_TICK = 1.5F;
+    static final int NAME = 0xFFA0262A, NAME_BRIGHT = 0xFFE8483E, NAME_EDGE = 0xFF1A0505;
+    private static final int NUMBER = 0xFF7A3030, NUMBER_LIT = NAME;
+    private static final int TEXT = 0xFFF2ECE6, RESPONSE = 0xFFC2B29A, RESPONSE_LIT = 0xFFFFF6E4;
+    private static final int MAX_WIDTH = 380, PAD = 0, NUMBER_WIDTH = 14, RESPONSE_GAP = 3, BOTTOM_MARGIN = 34;
+    private static final float CHARS_PER_TICK = 4.0F;
     private final TraderEntity trader;
     @Nullable
     private final TraderDialogue dialogue;
@@ -185,21 +185,20 @@ public class TraderDialogueScreen extends Screen {
 
     @Override
     public void render(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+        TraderTalkClient.face(this.trader);                         // (the view turning to them)
         super.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
-        int x0 = this.panelX, y0 = this.panelY, x1 = x0 + this.panelWidth, y1 = y0 + this.panelHeight;
-        pGuiGraphics.fill(x0, y0, x1, y1, PANEL);
-        pGuiGraphics.renderOutline(x0 - 1, y0 - 1, this.panelWidth + 2, this.panelHeight + 2, PANEL_EDGE);
+        int x0 = this.panelX, y0 = this.panelY, centre = x0 + this.panelWidth / 2;
         int lineHeight = this.font.lineHeight + 2;
         int y = y0 + PAD;
-        pGuiGraphics.drawString(this.font, this.title, x0 + PAD, y, NAME);
+        drawName(pGuiGraphics, this.font, this.title, centre, y - 6, 1.5F);
         y += lineHeight + 4;
-        // the line, typed out
+        // the line, centred, typed out (each row placed by its whole width, so it doesn't shift as it's typed)
         int left = this.shownChars(pPartialTick);
         for (String part : this.text) {
             if (left <= 0) {
                 break;
             }
-            pGuiGraphics.drawString(this.font, part.substring(0, Mth.clamp(left, 0, part.length())), x0 + PAD, y, TEXT);
+            pGuiGraphics.drawString(this.font, part.substring(0, Mth.clamp(left, 0, part.length())), centre - this.font.width(part) / 2, y, TEXT);
             left -= part.length();
             y += lineHeight;
         }
@@ -211,7 +210,7 @@ public class TraderDialogueScreen extends Screen {
         for (int i = 0; i < this.responses.size(); i++) {
             int colour = i == lit ? RESPONSE_LIT : RESPONSE;
             int ry = this.responseBounds.get(i)[0] + 1;
-            pGuiGraphics.drawString(this.font, (i + 1) + ".", x0 + PAD, ry, i == lit ? NAME : PANEL_EDGE);
+            pGuiGraphics.drawString(this.font, (i + 1) + ".", x0 + PAD, ry, i == lit ? NUMBER_LIT : NUMBER);
             for (String part : this.responses.get(i)) {
                 pGuiGraphics.drawString(this.font, part, x0 + PAD + NUMBER_WIDTH, ry, colour);
                 ry += lineHeight;
@@ -219,9 +218,26 @@ public class TraderDialogueScreen extends Screen {
         }
     }
 
+    // A character's name, large and clear over the world: bright red with a dark edge all round, centred on x, its top at y.
+    static void drawName(GuiGraphics pGuiGraphics, net.minecraft.client.gui.Font pFont, Component pName, int pX, int pY, float pScale) {
+        pGuiGraphics.pose().pushPose();
+        pGuiGraphics.pose().translate(pX, pY, 0);
+        pGuiGraphics.pose().scale(pScale, pScale, 1.0F);
+        int w = pFont.width(pName);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    pGuiGraphics.drawString(pFont, pName.getString(), -w / 2 + dx, dy, NAME_EDGE, false);
+                }
+            }
+        }
+        pGuiGraphics.drawString(pFont, pName.getString(), -w / 2, 0, NAME_BRIGHT, false);
+        pGuiGraphics.pose().popPose();
+    }
+
     @Override
     public void renderBackground(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
-        // (no blur or darkening: the trader stays in view above the box)
+        // (no blur or darkening: the trader stays in view above the words)
     }
 
     @Override

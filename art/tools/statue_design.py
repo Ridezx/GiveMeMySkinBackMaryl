@@ -83,19 +83,6 @@ def head_radius(th, v, female):
     return r * (front * 1.0 + (1 - front) * 1.0)
 
 
-def hair_radius(th, v):
-    """Her hair: over the crown and down the back, swept back off the face in carved waves, gathered at the back."""
-    a = abs(math.degrees(th))
-    hairline = 0.66 + 0.18 * ramp(a, 60, 20) * 0     # (where it starts above the face)
-    if a < 70 and v < 0.66:
-        return None
-    if a >= 70 and v < 0.42:
-        return None
-    base = head_radius(th, v, True)
-    waves = 0.03 * abs(math.sin(th * 7 + v * 6))
-    return base + 0.06 + waves
-
-
 # ================================================================ meshes
 def loft(radius, y0, y1, ny, nth, centre=(0, 0), scale=1.0, yscale=1.0):
     """Triangles of a part: its radius at each angle and height (radius(th, v) with v 0..1 up it; None for no
@@ -427,57 +414,10 @@ def ear_distance(x, y, z):
     return d
 
 
-def surface_nets(field, lo, hi, cell):
-    """The surface where field is 0, as triangles: one point per cell the surface crosses (the average of where it
-    crosses the cell's edges), joined across every crossed edge."""
-    n = [int((hi[i] - lo[i]) / cell) + 1 for i in range(3)]
-    F = {}
-    for i in range(n[0]):
-        for j in range(n[1]):
-            for k in range(n[2]):
-                F[i, j, k] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell)
-    corners = [(a, b, c) for a in (0, 1) for b in (0, 1) for c in (0, 1)]
-    edges = [(p, q) for p in range(8) for q in range(p + 1, 8)
-             if sum(abs(corners[p][m] - corners[q][m]) for m in range(3)) == 1]
-    verts = {}
-    for i in range(n[0] - 1):
-        for j in range(n[1] - 1):
-            for k in range(n[2] - 1):
-                vals = [F[i + a, j + b, k + c] for a, b, c in corners]
-                if min(vals) > 0 or max(vals) <= 0:
-                    continue
-                acc, cnt = [0.0, 0.0, 0.0], 0
-                for p, q in edges:
-                    if (vals[p] > 0) != (vals[q] > 0):
-                        t = vals[p] / (vals[p] - vals[q])
-                        for m in range(3):
-                            acc[m] += corners[p][m] + t * (corners[q][m] - corners[p][m])
-                        cnt += 1
-                verts[i, j, k] = tuple(lo[m] + ((i, j, k)[m] + acc[m] / cnt) * cell for m in range(3))
-    tris = []
-    for (i, j, k), _ in list(F.items()):
-        for axis in range(3):
-            o = [0, 0, 0]
-            o[axis] = 1
-            q = (i + o[0], j + o[1], k + o[2])
-            if q not in F or (F[i, j, k] > 0) == (F[q] > 0):
-                continue
-            u, w = [m for m in range(3) if m != axis]
-            cells = []
-            for du, dw in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                c = [i, j, k]
-                c[u] -= du
-                c[w] -= dw
-                cells.append(verts.get(tuple(c)))
-            if None in cells:
-                continue
-            tris += [(cells[0], cells[1], cells[2]), (cells[0], cells[2], cells[3])]
-    return tris
-
-
 def surface_nets_banded(field, lo, hi, cell, coarse=4):
-    """surface_nets, but the field is only worked out near the surface: first on a coarse grid, then finely in the
-    coarse cells the surface could pass through."""
+    """The surface where field is 0, as triangles (surface nets: one point per cell the surface crosses, the average of
+    where it crosses the cell's edges, joined across every crossed edge). The field is only worked out near the
+    surface: first on a coarse grid, then finely in the coarse cells the surface could pass through."""
     C = cell * coarse
     n = [int((hi[i] - lo[i]) / C) + 1 for i in range(3)]
     G = {}
@@ -747,6 +687,9 @@ def heroine(fine=True):
     return head + body
 
 
+FIELDS, PARTS = {}, []          # (the parts made from a distance field, and their fields: for the export's normals)
+
+
 def heroine_parts(fine=True):
     """Her head (turned apart in the game, round HEAD_PIVOT) and the rest of her."""
     res = RES[fine]
@@ -773,7 +716,8 @@ def heroine_parts(fine=True):
         return r
 
     top = 9.85
-    tris += loft(lambda th, v: body(th, v * (top - 0.25) / (12.2 - 0.25)), 0.25, top, *res['gown'])
+    # (down to the ground: her hem rests on her stand)
+    tris += loft(lambda th, v: body(th, (0.02 + v * (top - 0.02) - 0.25) / (12.2 - 0.25)), 0.02, top, *res['gown'])
 
     # the overfold of her gown, falling from the breast over the hips, its hem dipping at the sides in folds
     def overfold(th, v):
@@ -786,47 +730,122 @@ def heroine_parts(fine=True):
         return body(th, (y - 0.25) / (12.2 - 0.25)) + 0.05 + 0.05 * k * (f ** 0.5 - 0.5)
     tris += loft(overfold, 7.3, 9.6, *res['over'])
     # the body above the waist, the arms and hands, as one
-    tris += surface_nets_banded(upper_body, (-1.85, 5.5, -0.9), (1.85, 12.85, 1.3), res['body'])
+    upper = surface_nets_banded(upper_body, (-2.3, 5.5, -0.9), (2.3, 13.3, 1.4), res['body'])     # (wide enough for her hanging arm)
+    FIELDS[id(upper)] = upper_body
+    tris += upper
     # the gown gathered in her left hand, falling
     tris += tube([(1.47, 6.75, 0.16), (1.47, 6.45, 0.18), (1.58, 5.0, 0.3), (1.55, 3.2, 0.32), (1.7, 1.6, 0.3),
                   (1.78, 0.35, 0.3)], [0.08, 0.14, 0.2, 0.24, 0.27, 0.3], 14)
-    tris += surface_nets_banded(feet, (-1.0, -0.05, 0.0), (1.0, 0.5, 2.0), 0.03)
+    shod = surface_nets_banded(feet, (-1.0, -0.05, 0.0), (1.0, 0.5, 2.0), 0.03)
+    FIELDS[id(shod)] = feet
+    tris += shod
+    PARTS[:] = [upper, shod]
     return head, tris
 
 
 # ================================================================ the Guardian (Art Deco, after the Hope Memorial Bridge)
+GUARD_Z = 0.8          # (how far in front of the pylon's face his middle is)
+GUARD_HEAD_Y0 = 13.95  # (his chin; his head is the Heroine's, made a man's, under a helmet)
+GUARD_HEAD = 1.25      # (and larger: the Art Deco guardians have strong heads)
+
+
+def guardian_face(th, v):
+    """His face: the Heroine's, broader in the jaw and heavier in the brow and nose (head units)."""
+    a = abs(th)
+    r = face(th, v)
+    r *= 1 + 0.12 * (1 - smoothstep(v, 0.12, 0.5)) * min(1.0, a / 0.8)       # (a square jaw)
+    r += 0.012 * gauss(v - 0.6, 0.02) * gauss(th, 0.5)                         # (a heavier brow)
+    r += 0.012 * gauss(th, 0.08) * band(v, 0.3, 0.55, 0.05)                    # (a stronger nose bridge)
+    return r
+
+
+def helmet(th, v):
+    """An Art Deco helmet over his skull and ears: a smooth dome with a raised crest down the middle and a ridged band
+    round its rim, cheek guards coming down beside his face."""
+    a = abs(th)
+    rim = lerp_curve([(0.0, 0.66), (0.6, 0.64), (1.1, 0.5), (1.5, 0.22), (2.2, 0.25), (math.pi, 0.35)], a)
+    up = smoothstep(v, rim - 0.02, rim + 0.03)                                 # (under its rim it goes under the skin)
+    r = face(th, v) - 0.02 + 0.08 * up             # (well under: so at any resolution it can't show through his face)
+    r += 0.04 * gauss(th, 0.07) * ramp(v, 0.7, 0.85) * up                     # the crest
+    r += 0.025 * gauss((v - rim - 0.04) / 0.02, 1.0) * up                      # the band round its rim
+    for k in range(3):                                                         # ridges stepping back from the band
+        r += 0.01 * gauss((v - rim - 0.1 - 0.06 * k) / 0.008, 1.0) * up
+    return r
+
+
+def rounded_box(p, c, half, rad):
+    q = [abs(p[i] - c[i]) - half[i] + rad for i in range(3)]
+    out = math.sqrt(sum(max(x, 0.0) ** 2 for x in q))
+    return out + min(max(q[0], q[1], q[2]), 0.0) - rad
+
+
+BOOK = ((0.0, 11.3, GUARD_Z + 1.05), (0.85, 0.95, 0.24))   # (the Holy Text: its middle and half-size)
+
+
+def guardian_body(x, y, z):
+    p = (x, y, z)
+    zc = GUARD_Z
+    # his chest and shoulders, squared the Art Deco way, the robe's top
+    w = lerp_curve([(8.6, 1.25), (10.5, 1.3), (12.4, 1.5), (13.1, 1.45), (13.5, 1.0)], y)
+    d = lerp_curve([(8.6, 0.72), (11.0, 0.8), (12.6, 0.78), (13.5, 0.55)], y)
+    e = (abs(x) / w) ** 4 + (abs(z - zc) / d) ** 4
+    body = max((e ** 0.25 - 1) * min(w, d), 8.6 - y)
+    body = -smin(-body, 13.55 - y, 0.35)                                       # (rounded over the shoulders)
+    body = smin(body, seg_distance(p, (0, 13.2, zc - 0.05), (0, 14.4, zc + 0.08), 0.58, 0.54), 0.15)  # neck
+    for sx in (-1, 1):
+        body = smin(body, oriented_ellipsoid(p, (sx * 1.48, 12.85, zc), ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (0.48, 0.55, 0.5)), 0.12)
+        arm = [(sx * 1.55, 12.9, zc, 0.48), (sx * 1.72, 11.9, zc + 0.05, 0.46), (sx * 1.74, 10.9, zc + 0.25, 0.39),
+               (sx * 1.38, 10.95, zc + 0.8, 0.41), (sx * 1.0, 11.1, zc + 1.05, 0.34)]
+        body = smin(body, chain_distance(p, arm), 0.08)
+        # his hands, squared, gripping the book's edges
+        body = smin(body, rounded_box(p, (sx * 0.92, 11.25, zc + 1.05), (0.13, 0.42, 0.3), 0.08), 0.06)
+    # the book, and the ankh on its cover: a loop over a cross-bar, a stem down from it
+    body = min(body, rounded_box(p, BOOK[0], BOOK[1], 0.04))
+    cx, cy, cz = BOOK[0]
+    cover = cz + BOOK[1][2]
+    lx, ly = (x - cx) / 0.2, (y - cy - 0.44) / 0.27                                # (the loop: an upright oval ring)
+    ring = (math.sqrt(lx * lx + ly * ly) - 1) * 0.2
+    loop = math.sqrt(ring * ring + max(0.0, abs(z - cover) - 0.03) ** 2) - 0.055
+    body = min(body, loop,
+               rounded_box(p, (cx, cy + 0.12, cover), (0.36, 0.06, 0.05), 0.02),      # the cross-bar
+               rounded_box(p, (cx, cy - 0.32, cover), (0.065, 0.42, 0.05), 0.02))     # the stem
+    # a belt at his waist
+    body = smin(body, max((((abs(x) / (w + 0.06)) ** 4 + (abs(z - zc) / (d + 0.06)) ** 4) ** 0.25 - 1) * 0.7, abs(y - 9.0) - 0.16), 0.03)
+    return body
+
+
+GUARD_RES = {True: dict(face=(130, 120), helmet=(120, 100), body=0.05, robe=(60, 120)),
+             'export': dict(face=(90, 80), helmet=(90, 80), body=0.075, robe=(36, 90))}
+
+
+def robe(th, v):
+    """His robe: a squared column falling to his feet in deep, straight pleats, flaring a little at the hem."""
+    y = 1.2 + v * (8.9 - 1.2)
+    k = (8.9 - y) / 7.7
+    w = 1.25 + 0.2 * k
+    d = 0.72 + 0.12 * k
+    r = 1.0 / ((abs(math.sin(th)) / w) ** 4 + (abs(math.cos(th)) / d) ** 4) ** 0.25
+    if math.cos(th) > -0.2:
+        r += 0.08 * (abs(math.sin(th * 11)) ** 0.25 - 0.62)                    # pleats, sharp
+    return r
+
+
+def guardian_parts(fine=True):
+    """His figure (without the pylon he stands against), as (triangles, distance field or None) parts."""
+    res = GUARD_RES[fine]
+    hl = (HEAD_Y1 - HEAD_Y0) * GUARD_HEAD
+    parts = [(loft(guardian_face, GUARD_HEAD_Y0, GUARD_HEAD_Y0 + hl, *res['face'], centre=(0, GUARD_Z + 0.02), scale=hl), None),
+             (loft(helmet, GUARD_HEAD_Y0, GUARD_HEAD_Y0 + hl + 0.04, *res['helmet'], centre=(0, GUARD_Z + 0.02), scale=hl), None),
+             (surface_nets_banded(guardian_body, (-2.4, 8.4, -0.2), (2.4, 14.8, 2.4), res['body']), guardian_body),
+             (loft(robe, 1.2, 8.95, *res['robe'], centre=(0, GUARD_Z)), None),
+             (box(-1.7, 0.0, 0.0, 1.7, 1.25, GUARD_Z + 1.2), None)]     # (the base he stands on, just above the course's top)
+    return parts
+
+
 def guardian():
-    tris = []
-    # the pylon behind him (only the front part of it, to show him against)
-    tris += box(-2.2, 0.0, -1.2, 2.2, 22.0, -0.2)
-    # his head: square-jawed, the carving sharper, a flat crown
-    tris += loft(lambda th, v: head_radius(th, v, False) * (1.0 + 0.12 * ramp(abs(math.degrees(th)), 40, 80)),
-                 14.2, 16.05, 60, 32, centre=(0, 0.55))
-    tris += box(-0.68, 15.65, -0.05, 0.68, 16.25, 1.12)                 # the crown
-    tris += box(-0.7, 15.45, -0.05, 0.7, 15.65, 1.18)                   # its band
-    tris += loft(lambda th, v: 0.3, 13.4, 14.4, 2, 12, centre=(0, 0.5))  # neck
-
-    # his robe: a straight column, squared, pleated in sharp vertical folds
-    def robe(th, v):
-        y = 1.2 + v * (13.4 - 1.2)
-        w = 1.2 + 0.35 * ramp(y, 9.5, 13.0)
-        d = 0.75
-        # a rounded square, the Art Deco way
-        r = 1.0 / ((abs(math.sin(th)) / w) ** 4 + (abs(math.cos(th)) / d) ** 4) ** 0.25
-        if y < 9.0 and abs(th) < 1.3:
-            r += 0.09 * (abs(math.sin(th * 9)) ** 0.3 - 0.5)            # pleats
-        r += 0.07 * band(y, 8.9, 9.4, 0.02)                             # sash
-        return r
-
-    tris += loft(robe, 1.2, 13.4, 60, 48, centre=(0, 0.5))
-    # his arms, holding the book before his chest, and the book
-    for s in (-1, 1):
-        tris += tube([(s * 1.5, 12.9, 0.5), (s * 1.6, 11.4, 0.7), (s * 1.5, 10.7, 0.95), (s * 0.9, 11.0, 1.4)], [0.36, 0.33, 0.31, 0.28], 8)
-    tris += box(-0.85, 10.4, 1.15, 0.85, 12.0, 1.8)
-    tris += box(-0.08, 10.8, 1.8, 0.08, 11.7, 1.86)
-    tris += box(-0.35, 11.3, 1.8, 0.35, 11.45, 1.86)
-    # the base he stands on
-    tris += box(-1.4, 0.0, 0.0, 1.4, 1.2, 1.4)
+    tris = box(-2.4, 0.0, -1.0, 2.4, 19.0, -0.05)                      # (the pylon behind him, only its face, to show him against)
+    for t, _ in guardian_parts(True):
+        tris += t
     return tris
 
 
@@ -925,8 +944,9 @@ def to_quads(tris):
     return quads
 
 
-def oriented_mesh(tris):
-    """Welded vertices, quads (as vertex indices) all facing outwards, and each vertex's smooth normal."""
+def oriented_mesh(tris, field=None):
+    """Welded vertices, quads (as vertex indices) all facing outwards, and each vertex's smooth normal (from the
+    distance field's slope, when the part was made from one: always right; otherwise worked out from the faces)."""
     index, verts = {}, []
 
     def vid(q):
@@ -989,22 +1009,38 @@ def oriented_mesh(tris):
             for m in range(3):
                 normals[i][m] += n[m]
     normals = [norm(n) for n in normals]
+    if field is not None:
+        e = 0.004
+        for i, v in enumerate(verts):
+            g = [field(*[v[k] + (e if k == m else 0) for k in range(3)]) - field(*[v[k] - (e if k == m else 0) for k in range(3)])
+                 for m in range(3)]
+            if sum(c * c for c in g) > 1e-18:
+                normals[i] = norm(g)
     return verts, out, normals
 
 
-def export_heroine(path):
-    """Her head and body for the game (AvolitionScene reads it): gzipped, big-endian. 'HSTA', version 1, the head's
-    pivot (x, y, z: what it turns round), then the head and the body, each: vertex and quad counts, the box round it
-    (min and max x, y, z), each vertex (x, y, z as 16-bit steps across the box, then its normal as three signed
-    bytes), each quad (four vertex indices)."""
+def merged_mesh(pieces):
+    """Several parts' (vertices, quads, normals) as one."""
+    verts, quads, normals = [], [], []
+    for v, q, n in pieces:
+        base = len(verts)
+        verts += v
+        normals += n
+        quads += [tuple(i + base for i in quad) for quad in q]
+    return verts, quads, normals
+
+
+def write_statue(path, pivot, meshes):
+    """A statue for the game (AvolitionScene reads it): gzipped, big-endian. 'HSTA', version 1, the pivot its head turns
+    round (x, y, z), then two meshes (the head, then the rest; the guardian's head isn't apart, so his first is
+    empty), each: vertex and quad counts, the box round it (min and max x, y, z), each vertex (x, y, z as 16-bit steps
+    across the box, then its normal as three signed bytes), each quad (four vertex indices)."""
     import gzip
     import struct
-    head, body = heroine_parts("export")
-    data = bytearray(b"HSTA") + struct.pack(">i", 1) + struct.pack(">3f", 0.0, HEAD_PIVOT[0], HEAD_PIVOT[1])
-    for tris in (head, body):
-        verts, quads, normals = oriented_mesh(tris)
-        lo = [min(v[m] for v in verts) for m in range(3)]
-        hi = [max(v[m] for v in verts) for m in range(3)]
+    data = bytearray(b"HSTA") + struct.pack(">i", 1) + struct.pack(">3f", *pivot)
+    for verts, quads, normals in meshes:
+        lo = [min((v[m] for v in verts), default=0.0) for m in range(3)]
+        hi = [max((v[m] for v in verts), default=0.0) for m in range(3)]
         data += struct.pack(">ii", len(verts), len(quads)) + struct.pack(">6f", *lo, *hi)
         for v, n in zip(verts, normals):
             data += struct.pack(">3H", *(int(round((v[m] - lo[m]) / max(hi[m] - lo[m], 1e-6) * 65535)) for m in range(3)))
@@ -1017,12 +1053,32 @@ def export_heroine(path):
     print("wrote", path, os.path.getsize(path), "bytes")
 
 
+def export_heroine(path):
+    """Her head (turned apart, round HEAD_PIVOT) and the rest of her."""
+    head, body = heroine_parts("export")
+    field_tris = set()
+    for part in PARTS:
+        field_tris.update(map(id, part))
+    plain = [t for t in body if id(t) not in field_tris]
+    body_mesh = merged_mesh([oriented_mesh(plain)] + [oriented_mesh(part, FIELDS[id(part)]) for part in PARTS])
+    write_statue(path, (0.0, HEAD_PIVOT[0], HEAD_PIVOT[1]), [oriented_mesh(head), body_mesh])
+
+
+def export_guardian(path):
+    """His figure, in one mesh (the pylon, wings and chevrons are built by the game)."""
+    mesh = merged_mesh([oriented_mesh(t, f) for t, f in guardian_parts("export")])
+    write_statue(path, (0.0, 0.0, 0.0), [([], [], []), mesh])
+
+
 if __name__ == "__main__":
     import sys
     which = sys.argv[1:] or ["heroine", "guardian"]
+    statues = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "main", "resources", "assets",
+                           "horrormod", "statues")
     if "export" in which:
-        export_heroine(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "main", "resources",
-                                    "assets", "horrormod", "statues", "heroine.bin"))
+        export_heroine(os.path.join(statues, "heroine.bin"))
+    if "export" in which or "export_guardian" in which:
+        export_guardian(os.path.join(statues, "guardian.bin"))
     if "turnaround" in which:
         # her whole figure and her head from eight sides, every 45 degrees, front first, turning to her left
         fig = heroine()
@@ -1092,4 +1148,4 @@ if __name__ == "__main__":
         out.save(os.path.join(OUT, "statue_heroine_ear.png"))
         print("wrote statue_heroine_ear.png")
     if "guardian" in which:
-        sheet(guardian(), "statue_guardian.png", 22.0, (0, 15.1), 2.6)
+        sheet(guardian(), "statue_guardian.png", 19.5, (0, 15.2), 2.8)

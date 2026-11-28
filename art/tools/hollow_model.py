@@ -664,13 +664,6 @@ def _axis_angle_rot(axis, deg):
             [y * x * C + z * s_, c + y * y * C, y * z * C - x * s_],
             [z * x * C - y * s_, z * y * C + x * s_, c + z * z * C]]
 
-def _axis_angle(m):
-    """(axis, degrees) of a rotation matrix."""
-    angle = math.acos(max(-1.0, min(1.0, (m[0][0] + m[1][1] + m[2][2] - 1) / 2)))
-    if angle < 1e-6:
-        return (1.0, 0.0, 0.0), 0.0
-    axis = (m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1])
-    return _norm(axis), math.degrees(angle)
 
 def _cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 

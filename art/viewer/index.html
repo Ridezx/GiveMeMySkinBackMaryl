@@ -1,0 +1,426 @@
+<title>Unnamed Man Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+  /* Layout: the model fills the screen; a slim panel of controls floats over its top-left corner, a hint at the bottom. */
+  :root {
+    --room: #120d0c;          /* the dim living room behind him */
+    --panel: rgba(28, 20, 18, 0.86);
+    --ink: #eadbd3;
+    --muted: #a08d84;
+    --blood: #b3262a;
+    --line: rgba(234, 219, 211, 0.14);
+    --display: "IM Fell English", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body { background: var(--room); color: var(--ink); font-family: var(--body); overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+  .panel {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    max-width: min(340px, calc(100% - 32px));
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px 16px;
+    display: grid;
+    gap: 12px;
+    backdrop-filter: blur(6px);
+  }
+  h1 { margin: 0; font-family: var(--display); font-style: italic; font-weight: 400; font-size: 1.55rem; line-height: 1.1; color: var(--blood); text-wrap: balance; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+  .group { display: grid; gap: 6px; }
+  .label { font-size: 0.68rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: 500 0.82rem var(--body);
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { background: var(--blood); border-color: var(--blood); color: #fff6f2; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .hint {
+    position: fixed;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px));
+    font: 0.75rem var(--mono);
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+  }
+  #status { font: 0.75rem var(--mono); color: var(--muted); }
+  @media (max-width: 480px) { .panel { padding: 12px; gap: 10px; } h1 { font-size: 1.3rem; } }
+</style>
+
+<canvas id="stage" aria-label="The unnamed man in his chair, in 3D"></canvas>
+
+<div class="panel">
+  <div>
+    <h1>The Unnamed Man</h1>
+    <p class="sub">His model as the game draws it, from the mod's own mesh and skin.</p>
+  </div>
+  <div class="group">
+    <span class="label">Pose</span>
+    <div class="row" id="poses">
+      <button id="pose-rest" data-pose="rest" aria-pressed="true">In his chair</button>
+      <button id="pose-reach" data-pose="reach" aria-pressed="false">Reaching for the Magic Block</button>
+    </div>
+  </div>
+  <div class="group">
+    <span class="label">Look from</span>
+    <div class="row" id="views">
+      <button id="view-front" data-view="front">Front</button>
+      <button id="view-face" data-view="face">Face</button>
+      <button id="view-side" data-view="side">Side</button>
+      <button id="view-back" data-view="back">Back</button>
+      <button id="view-above" data-view="above">Above</button>
+    </div>
+  </div>
+  <div class="group">
+    <span class="label">Show</span>
+    <div class="row">
+      <button id="toggle-chair" aria-pressed="true">Chair</button>
+      <button id="toggle-light" aria-pressed="false">Bright light</button>
+    </div>
+  </div>
+  <div id="status" role="status">Loading his model…</div>
+</div>
+<p class="hint">Drag to turn · scroll or pinch to zoom · right-drag to move</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Without WebGL (some privacy browsers refuse it): the same model drawn on a plain 2D canvas, triangle by triangle,
+// back to front, each in its own colour (worked out by the model script) lit by the firelight. Slower, but it turns.
+function startFallback() {
+  const canvas = document.getElementById('stage');
+  const status = document.getElementById('status');
+  const ctx = canvas.getContext('2d');
+  const poses = {};
+  let pose = 'rest', showChair = true, bright = false, chair = null, dirty = true;
+  const cam = { target: [0, 1.25, 0.25], yaw: 0.26, pitch: 0.12, dist: 3.4 };
+  const views = {
+    front: { pos: [0.9, 1.6, 3.4], target: [0, 1.2, 0.3] },
+    face: { pos: [0.15, 1.95, 1.15], target: [0, 1.85, 0.25] },
+    side: { pos: [3.2, 1.5, 0.6], target: [0, 1.15, 0.3] },
+    back: { pos: [0.4, 1.9, -2.6], target: [0, 1.4, 0] },
+    above: { pos: [0.3, 4.2, 1.2], target: [0, 1.0, 0.3] },
+  };
+  function view(name) {
+    const v = views[name], d = [v.pos[0] - v.target[0], v.pos[1] - v.target[1], v.pos[2] - v.target[2]];
+    cam.target = v.target.slice();
+    cam.dist = Math.hypot(...d);
+    cam.yaw = Math.atan2(d[0], d[2]);
+    cam.pitch = Math.asin(d[1] / cam.dist);
+    dirty = true;
+  }
+  view('front');
+
+  // the chair and the Magic Block as triangles of their own
+  function boxTris(b, rgb) {
+    const [x1, y1, z1, x2, y2, z2] = b;
+    const c = [[x1, y1, z1], [x2, y1, z1], [x2, y2, z1], [x1, y2, z1], [x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]];
+    const faces = [[0, 1, 2, 3, [0, 0, -1]], [5, 4, 7, 6, [0, 0, 1]], [4, 0, 3, 7, [-1, 0, 0]], [1, 5, 6, 2, [1, 0, 0]],
+                   [3, 2, 6, 7, [0, 1, 0]], [4, 5, 1, 0, [0, -1, 0]]];
+    const out = [];
+    for (const [a, b2, c2, d, n] of faces) {
+      out.push({ v: [c[a], c[b2], c[c2]], n, rgb }, { v: [c[a], c[c2], c[d]], n, rgb });
+    }
+    return out;
+  }
+
+  function resize() {
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * r);
+    canvas.height = Math.floor(window.innerHeight * r);
+    dirty = true;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function draw() {
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = bright ? '#2b2321' : '#120d0c';
+    ctx.fillRect(0, 0, W, H);
+    const cp = Math.cos(cam.pitch), eye = [cam.target[0] + Math.sin(cam.yaw) * cp * cam.dist,
+      cam.target[1] + Math.sin(cam.pitch) * cam.dist, cam.target[2] + Math.cos(cam.yaw) * cp * cam.dist];
+    let f = [cam.target[0] - eye[0], cam.target[1] - eye[1], cam.target[2] - eye[2]];
+    const fl = Math.hypot(...f); f = f.map(x => x / fl);
+    let r = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0];
+    const rl = Math.hypot(...r) || 1; r = r.map(x => x / rl);
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const fpx = (H / 2) / Math.tan((40 * Math.PI / 180) / 2);
+    const L = [0.55, 0.5, 0.67];
+    const amb = bright ? 0.55 : 0.38, dif = bright ? 0.5 : 0.62;
+    const items = [];      // [depth, x0, y0, x1, y1, x2, y2, r, g, b]
+    function project(p) {
+      const dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2];
+      const z = dx * f[0] + dy * f[1] + dz * f[2];
+      return [W / 2 + (dx * r[0] + dy * r[1] + dz * r[2]) * fpx / z, H / 2 - (dx * u[0] + dy * u[1] + dz * u[2]) * fpx / z, z];
+    }
+    function shade(n, toward, rgb, out) {
+      let d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
+      if (n[0] * toward[0] + n[1] * toward[1] + n[2] * toward[2] > 0) d = -d;       // (the side facing us)
+      const k = amb + dif * Math.max(0, d);
+      const warm = bright ? [1, 1, 1] : [1.08, 0.92, 0.82];
+      out.push(Math.min(255, rgb[0] * k * warm[0]) | 0, Math.min(255, rgb[1] * k * warm[1]) | 0, Math.min(255, rgb[2] * k * warm[2]) | 0);
+    }
+    const data = poses[pose];
+    if (data) {
+      const P = data.p, N = data.n, I = data.i, C = data.c;
+      const n = P.length / 3;
+      const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n);
+      for (let k = 0; k < n; k++) {
+        const q = project([P[k * 3], P[k * 3 + 1], P[k * 3 + 2]]);
+        sx[k] = q[0]; sy[k] = q[1]; sz[k] = q[2];
+      }
+      for (let t = 0; t < I.length; t += 3) {
+        const a = I[t], b = I[t + 1], c = I[t + 2];
+        if (sz[a] < 0.05 || sz[b] < 0.05 || sz[c] < 0.05) continue;
+        const nn = [(N[a * 3] + N[b * 3] + N[c * 3]), (N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1]), (N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2])];
+        const nl = Math.hypot(...nn) || 1;
+        const it = [(sz[a] + sz[b] + sz[c]) / 3, sx[a], sy[a], sx[b], sy[b], sx[c], sy[c]];
+        shade(nn.map(x => x / nl), [P[a * 3] - eye[0], P[a * 3 + 1] - eye[1], P[a * 3 + 2] - eye[2]], [C[t], C[t + 1], C[t + 2]], it);
+        items.push(it);
+      }
+    }
+    if (chair) {
+      const extra = [];
+      if (showChair) chair.boxes.forEach(bx => extra.push(...boxTris(bx, [74, 43, 28])));
+      if (pose === 'reach') extra.push(...boxTris(chair.magic, [122, 20, 20]));
+      extra.push(...boxTris([-4, -0.01, -4, 4, 0, 4], [58, 38, 24]));
+      for (const tr of extra) {
+        const q = tr.v.map(project);
+        if (q.some(p => p[2] < 0.05)) continue;
+        const it = [(q[0][2] + q[1][2] + q[2][2]) / 3, q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1]];
+        shade(tr.n, [tr.v[0][0] - eye[0], tr.v[0][1] - eye[1], tr.v[0][2] - eye[2]], tr.rgb, it);
+        items.push(it);
+      }
+    }
+    items.sort((p, q) => q[0] - p[0]);
+    ctx.lineWidth = 0.8;
+    ctx.lineJoin = 'round';
+    for (const it of items) {
+      const col = 'rgb(' + it[7] + ',' + it[8] + ',' + it[9] + ')';
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(it[1], it[2]); ctx.lineTo(it[3], it[4]); ctx.lineTo(it[5], it[6]); ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  (function loop() {
+    if (dirty) { dirty = false; draw(); }
+    requestAnimationFrame(loop);
+  })();
+
+  // turning, zooming and moving
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) {
+      const s = cam.dist * 0.0015;
+      cam.target[0] -= Math.cos(cam.yaw) * dx * s;
+      cam.target[2] += Math.sin(cam.yaw) * dx * s;
+      cam.target[1] += dy * s;
+    } else {
+      cam.yaw -= dx * 0.008;
+      cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008));
+    }
+    dirty = true;
+  });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(0.3, Math.min(12, cam.dist * Math.exp(e.deltaY * 0.001))); dirty = true; }, { passive: false });
+
+  document.getElementById('poses').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || !poses[b.dataset.pose]) return;
+    pose = b.dataset.pose;
+    document.querySelectorAll('#poses button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.pose === pose)));
+    dirty = true;
+  });
+  document.getElementById('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(b.dataset.view); });
+  document.getElementById('toggle-chair').addEventListener('click', e => { showChair = !showChair; e.currentTarget.setAttribute('aria-pressed', String(showChair)); dirty = true; });
+  document.getElementById('toggle-light').addEventListener('click', e => { bright = !bright; e.currentTarget.setAttribute('aria-pressed', String(bright)); dirty = true; });
+
+  (async function load() {
+    try {
+      chair = await (await fetch('chair.json')).json();
+      for (const name of ['rest', 'reach']) {
+        status.textContent = name === 'rest' ? 'Loading him in his chair…' : 'Loading him reaching…';
+        const d = await (await fetch('pose_' + name + '.json')).json();
+        poses[name] = { p: Float32Array.from(d.p), n: Float32Array.from(d.n), i: Uint32Array.from(d.i), c: Uint8Array.from(d.c) };
+        dirty = true;
+      }
+      status.textContent = 'Drawn without WebGL (this browser has it off), so turning him is a little slower.';
+    } catch (err) {
+      status.textContent = 'Couldn’t load the model files (' + err.message + '). Reload the page to try again.';
+    }
+  })();
+}
+
+(function () {
+  const canvas = document.getElementById('stage');
+  const status = document.getElementById('status');
+  if (typeof THREE === 'undefined') {
+    status.textContent = 'The 3D library didn’t load. Allow scripts from cdnjs.cloudflare.com and cdn.jsdelivr.net for this page, then reload.';
+    return;
+  }
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (err) {
+    startFallback();
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x120d0c);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 60);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.target.set(0, 1.25, 0.25);
+
+  // the room's light: a warm, low firelight and a faint fill; "bright light" to see every detail
+  const hemi = new THREE.HemisphereLight(0xffe2cc, 0x2a1a14, 0.55);
+  const fire = new THREE.DirectionalLight(0xffb27a, 0.9);
+  fire.position.set(2.5, 2.2, 3.0);
+  const fill = new THREE.DirectionalLight(0x9fb4ff, 0.18);
+  fill.position.set(-3, 2, -2);
+  scene.add(hemi, fire, fill);
+
+  // the floor (his feet rest just above a rug in the game)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ color: 0x3a2618 }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(2, 0.0625, 5), new THREE.MeshLambertMaterial({ color: 0x8e1d1d }));
+  rug.position.set(0, 0.031, 1.4);
+  scene.add(rug);
+
+  const texture = new THREE.TextureLoader().load('unnamed_man.png');
+  texture.flipY = false;
+  texture.encoding = THREE.sRGBEncoding;
+  texture.anisotropy = 4;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  const skin = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+
+  const meshes = {};
+  let current = 'rest';
+  const chairGroup = new THREE.Group();
+  const reachGroup = new THREE.Group();     // the Magic Block and the item on it
+  scene.add(chairGroup, reachGroup);
+
+  function poseMesh(data) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(data.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(data.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
+    g.setIndex(data.i);
+    return new THREE.Mesh(g, skin);
+  }
+
+  function box(b, color) {
+    const [x1, y1, z1, x2, y2, z2] = b;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1), new THREE.MeshLambertMaterial({ color }));
+    m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    return m;
+  }
+
+  function show(pose) {
+    current = pose;
+    for (const k in meshes) meshes[k].visible = k === pose;
+    reachGroup.visible = pose === 'reach';
+    document.querySelectorAll('#poses button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pose === pose)));
+  }
+
+  const views = {
+    front: { pos: [0.9, 1.6, 3.4], target: [0, 1.2, 0.3] },
+    face: { pos: [0.15, 1.95, 1.15], target: [0, 1.85, 0.25] },
+    side: { pos: [3.2, 1.5, 0.6], target: [0, 1.15, 0.3] },
+    back: { pos: [0.4, 1.9, -2.6], target: [0, 1.4, 0] },
+    above: { pos: [0.3, 4.2, 1.2], target: [0, 1.0, 0.3] },
+  };
+  function view(name) {
+    const v = views[name];
+    camera.position.set(...v.pos);
+    controls.target.set(...v.target);
+    controls.update();
+  }
+
+  document.getElementById('poses').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b && meshes[b.dataset.pose]) show(b.dataset.pose);
+  });
+  document.getElementById('views').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) view(b.dataset.view);
+  });
+  document.getElementById('toggle-chair').addEventListener('click', e => {
+    chairGroup.visible = !chairGroup.visible;
+    e.currentTarget.setAttribute('aria-pressed', String(chairGroup.visible));
+  });
+  document.getElementById('toggle-light').addEventListener('click', e => {
+    const bright = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(bright));
+    hemi.intensity = bright ? 1.1 : 0.55;
+    fire.intensity = bright ? 1.2 : 0.9;
+    fire.color.set(bright ? 0xffffff : 0xffb27a);
+    scene.background.set(bright ? 0x2b2321 : 0x120d0c);
+  });
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  view('front');
+
+  (function loop() {
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  })();
+
+  async function load() {
+    try {
+      const chair = await (await fetch('chair.json')).json();
+      chair.boxes.forEach(b => chairGroup.add(box(b, 0x4a2b1c)));
+      reachGroup.add(box(chair.magic, 0x7a1414));
+      const it = chair.item;
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshLambertMaterial({ color: 0xe0802a }));
+      flower.position.set(it[0], it[1] + 0.03, it[2]);
+      reachGroup.add(flower);
+      for (const pose of ['rest', 'reach']) {
+        status.textContent = pose === 'rest' ? 'Loading him in his chair…' : 'Loading him reaching…';
+        const data = await (await fetch('pose_' + pose + '.json')).json();
+        meshes[pose] = poseMesh(data);
+        scene.add(meshes[pose]);
+        show(current);
+      }
+      status.textContent = 'Both poses loaded.';
+    } catch (err) {
+      status.textContent = 'Couldn’t load the model files (' + err.message + '). Reload the page to try again.';
+    }
+  }
+  load();
+})();
+</script>

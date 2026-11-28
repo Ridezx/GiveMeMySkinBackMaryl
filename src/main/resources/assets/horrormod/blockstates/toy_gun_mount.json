@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "horrormod:block/toy_gun_mount"
+    },
+    "facing=east": {
+      "model": "horrormod:block/toy_gun_mount",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "horrormod:block/toy_gun_mount",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "horrormod:block/toy_gun_mount",
+      "y": 270
+    }
+  }
+}

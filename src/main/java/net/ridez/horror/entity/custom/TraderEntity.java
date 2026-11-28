@@ -96,6 +96,7 @@ public class TraderEntity extends AbstractVillager {
             }
             if (pPlayer instanceof ServerPlayer player) {
                 this.setTradingPlayer(player);                   // (held while they choose or talk: it stops and faces them)
+                this.characterData().markMet(this.characterName());   // (now they're known: the quest book shows them)
                 ModNetwork.sendToPlayer(player, new ModNetwork.OpenTraderChoice(this.getId(), this.hasTrades(), this.hasQuest()));
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide());
@@ -138,13 +139,47 @@ public class TraderEntity extends AbstractVillager {
         return !this.getOffers().isEmpty();
     }
 
-    // Whether the Quest button shows next to Talk and Trade (the quest's conversation is dialogue/<name>_quest.json).
+    // Whether the Quest button shows next to Talk and Trade: once the Unnamed Man's quest has started, every character
+    // with a subquest in it (QuestBook) offers theirs until it's done (Bjorn's through his mother). (If there's a
+    // conversation for it, dialogue/<name>_quest.json, the button opens that; otherwise it starts it straight away.
+    // For now the button stands in for the gold exclamation mark the design has over their heads.)
     protected boolean hasQuest() {
-        return false;
+        String quest = this.questName();
+        return quest != null && net.ridez.horror.quest.QuestBook.mainStarted(((ServerLevel) this.level()).getServer())
+                && this.characterData().quest(quest) != CharacterData.QuestState.DONE;
     }
 
-    // The player agreed to the quest in its conversation.
+    // Which subquest this character gives (QuestBook's: their own, Bjorn's from his mother), or null.
+    protected String questName() {
+        String name = this.characterName();
+        if (name.equals("mother")) {
+            return "bjorn";
+        }
+        for (net.ridez.horror.quest.QuestBook.Quest q : net.ridez.horror.quest.QuestBook.QUESTS) {
+            for (net.ridez.horror.quest.QuestBook.Sub sub : q.subs()) {
+                if (sub.character().equals(name) && !name.equals("bjorn")) {
+                    return name;
+                }
+            }
+        }
+        return null;
+    }
+
+    // The player agreed to the quest (in its conversation, or with the Quest button): Walter's starts (the pizza on his
+    // roof); the others aren't implemented yet.
     public void startQuest(ServerPlayer pPlayer) {
+        String quest = this.questName();
+        if (quest == null || !net.ridez.horror.quest.QuestBook.mainStarted(pPlayer.server)) {
+            return;
+        }
+        if (quest.equals("walter")) {
+            if (this.characterData().quest(quest) == CharacterData.QuestState.NOT_STARTED) {
+                this.characterData().setQuest(quest, CharacterData.QuestState.STARTED);
+                pPlayer.server.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.translatable("quest.horrormod.walter.started"), false);
+            }
+            return;
+        }
+        pPlayer.sendSystemMessage(net.minecraft.network.chat.Component.translatable("quest.horrormod.not_implemented"));
     }
 
     // Before the trades open: a character with levels brings its trades up to date here.

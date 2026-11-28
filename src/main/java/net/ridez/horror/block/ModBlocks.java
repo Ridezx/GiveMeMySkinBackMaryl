@@ -1,6 +1,5 @@
 package net.ridez.horror.block;
 
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -87,6 +86,58 @@ public class ModBlocks {
             ()-> new PrisonExitBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
                     .noCollission().strength(-1.0f, 3600000.0f).noLootTable().lightLevel(state -> 8)
                     .pushReaction(PushReaction.BLOCK)));
+    public static final RegistryObject<Block> alcatraz_portal = registerBlock("alcatraz_portal",
+            ()-> new net.ridez.horror.block.custom.AlcatrazPortalBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
+                    .noCollission().strength(-1.0f, 3600000.0f).noLootTable().lightLevel(state -> 8)
+                    .pushReaction(PushReaction.BLOCK)));
+    // The Sandman compound's vault door (see VaultDoorBlock): unbreakable, opened only with the Vault Key.
+    public static final RegistryObject<Block> vault_door = registerBlock("vault_door",
+            ()-> new net.ridez.horror.block.custom.VaultDoorBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(-1.0f, 3600000.0f).noLootTable().noOcclusion().sound(SoundType.METAL)
+                    .pushReaction(PushReaction.BLOCK)));
+    // The vault's walls and the iron round its door: look like deepslate bricks and iron, but can't be broken.
+    public static final RegistryObject<Block> vault_wall = registerBlock("vault_wall",
+            ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                    .strength(-1.0f, 3600000.0f).noLootTable().sound(SoundType.DEEPSLATE_BRICKS)
+                    .pushReaction(PushReaction.BLOCK)));
+    public static final RegistryObject<Block> vault_frame = registerBlock("vault_frame",
+            ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(-1.0f, 3600000.0f).noLootTable().sound(SoundType.METAL)
+                    .pushReaction(PushReaction.BLOCK)));
+    // The unnamed man's house: his wingback chair, the mirrors that don't reflect (the Denial floor), the Toy Gun's
+    // trophy mount (right-click to take the gun).
+    public static final RegistryObject<Block> wingback_chair = registerBlock("wingback_chair",
+            ()-> new net.ridez.horror.block.custom.WingbackChairBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN)
+                    .strength(2.0f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
+    public static final RegistryObject<Block> mirror = registerBlock("mirror",
+            ()-> new net.ridez.horror.block.custom.MirrorBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .strength(0.6f).sound(SoundType.GLASS).noOcclusion().noCollission()));
+    public static final RegistryObject<Block> toy_gun_mount = registerBlock("toy_gun_mount",
+            ()-> new net.ridez.horror.block.custom.ToyGunMountBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
+                    .strength(1.0f).sound(SoundType.WOOD).noOcclusion().noCollission()));
+    // The abandoned buses: the bus block draws the whole bus (BusBlock, client/BusRenderer); bus_hull is its invisible
+    // walls. Neither has an item: they're only placed with the bus structure.
+    public static final RegistryObject<Block> bus = BLOCKS.register("bus",
+            ()-> new net.ridez.horror.block.custom.BusBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW)
+                    .strength(-1.0f, 3600000.0f).noLootTable().noOcclusion().sound(SoundType.METAL).pushReaction(PushReaction.BLOCK)));
+    public static final RegistryObject<Block> bus_hull = BLOCKS.register("bus_hull",
+            ()-> new net.ridez.horror.block.custom.BusHullBlock(BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
+                    .strength(-1.0f, 3600000.0f).noLootTable().noOcclusion().sound(SoundType.METAL).pushReaction(PushReaction.BLOCK)
+                    .isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false)));
+    // The Best Warden's arena's portals: in from Alcatraz, and back out (see ArenaPortalBlock).
+    public static final RegistryObject<Block> arena_portal = registerBlock("arena_portal",
+            ()-> new net.ridez.horror.block.custom.ArenaPortalBlock(BlockBehaviour.Properties.of().mapColor(MapColor.GOLD)
+                    .noCollission().strength(-1.0f, 3600000.0f).noLootTable().lightLevel(state -> 8)
+                    .pushReaction(PushReaction.BLOCK), false));
+    public static final RegistryObject<Block> arena_exit = registerBlock("arena_exit",
+            ()-> new net.ridez.horror.block.custom.ArenaPortalBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission().strength(-1.0f, 3600000.0f).noLootTable().lightLevel(state -> 8)
+                    .pushReaction(PushReaction.BLOCK), true));
+    // A lantern turned down low (the basement's): looks like a lantern, gives less light (9 of 15).
+    public static final RegistryObject<Block> dim_lantern = registerBlock("dim_lantern",
+            ()-> new net.minecraft.world.level.block.LanternBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .forceSolidOn().requiresCorrectToolForDrops().strength(3.5f).sound(SoundType.LANTERN)
+                    .lightLevel(state -> 9).noOcclusion().pushReaction(PushReaction.DESTROY)));
     public static final RegistryObject<Block> painted_grass = registerBlock("painted_grass",
             ()-> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.GRASS)
                     .strength(1.5f).requiresCorrectToolForDrops()));
@@ -117,8 +168,12 @@ public class ModBlocks {
             () -> new LiquidBlock(ModFluids.nutrinon, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)
                     .mapColor(MapColor.COLOR_RED)));
 
+    public static final RegistryObject<Block> signpost = registerBlock("signpost",
+            () -> new net.ridez.horror.block.custom.SignpostBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
+                    .strength(2.0f, 3.0f).sound(net.minecraft.world.level.block.SoundType.WOOD).noOcclusion().ignitedByLava()));
+
     public static final RegistryObject<Block> Magic_Block = registerBlock("magic_block",
-            () -> new MagicBlock(BlockBehaviour.Properties.of().strength(8f).requiresCorrectToolForDrops()));
+            () -> new MagicBlock(BlockBehaviour.Properties.of().strength(8f).requiresCorrectToolForDrops().noOcclusion()));
 
 
 

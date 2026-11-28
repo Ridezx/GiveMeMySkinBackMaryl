@@ -1,0 +1,7 @@
+{
+  "type": "horrormod:mecca",
+  "biomes": "#horrormod:has_structure/mecca",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}

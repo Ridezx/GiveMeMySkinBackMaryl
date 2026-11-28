@@ -17,7 +17,15 @@ public class ModFeatures {
     public static final RegistryObject<Feature<NoneFeatureConfiguration>> aspiraton_veins =
             FEATURES.register("aspiraton_veins", () -> new AspiratonVeinFeature(NoneFeatureConfiguration.CODEC));
 
+    // (placement filters for the mod's placed features)
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.placement.PlacementModifierType<?>> PLACEMENT_MODIFIERS =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.PLACEMENT_MODIFIER_TYPE, HorrorMod.MOD_ID);
+
+    public static final RegistryObject<net.minecraft.world.level.levelgen.placement.PlacementModifierType<FarFromVillagesFilter>> far_from_villages =
+            PLACEMENT_MODIFIERS.register("far_from_villages", () -> () -> FarFromVillagesFilter.CODEC);
+
     public static void register(IEventBus eventBus) {
         FEATURES.register(eventBus);
+        PLACEMENT_MODIFIERS.register(eventBus);
     }
 }

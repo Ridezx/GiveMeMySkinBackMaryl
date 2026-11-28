@@ -20,14 +20,26 @@ import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.ridez.horror.HorrorMod;
+import net.ridez.horror.block.custom.ToyGunMountBlock;
 import net.ridez.horror.item.custom.ModCrossbowItem;
 import net.ridez.horror.item.custom.ToyGunItem;
 import net.ridez.horror.network.ModNetwork;
 import org.lwjgl.glfw.GLFW;
 
 // The Toy Gun's controls on the player's side (see ToyGunItem): R reloads, left-click fires, right-click looks down
-// the scope or stops (zoomed in, with the scope overlay drawn under the HUD by mixin/GuiMixin). A shot kicks: the
+// the scope or stops (except on storage, an empty mount or an empty item frame: passesThrough) (zoomed in, with the scope overlay drawn under the HUD by mixin/GuiMixin). A shot kicks: the
 // shooter is pushed back a quarter of a block, their aim jumps up (and a little aside) and their view shakes hard.
 @Mod.EventBusSubscriber(modid = HorrorMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class ToyGunClient {
@@ -75,7 +87,7 @@ public class ToyGunClient {
                 ToyGunItem.leaveScope(player);
                 ModCrossbowItem.recordShot(player.getUUID(), player.level().getGameTime());   // for the recoil
                 kick(player);
-            } else if (useDown && !useWasDown) {
+            } else if (useDown && !useWasDown && !passesThrough(minecraft)) {
                 ModNetwork.sendToServer(ModNetwork.ToyGunAction.SCOPE);
                 ToyGunItem.toggleScope(player);
             }
@@ -130,10 +142,43 @@ public class ToyGunClient {
     @SubscribeEvent
     public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
         if ((event.isAttack() || event.isUseItem()) && event.getHand() == InteractionHand.MAIN_HAND
-                && holdingGun(Minecraft.getInstance().player)) {
+                && holdingGun(Minecraft.getInstance().player) && !(event.isUseItem() && passesThrough(Minecraft.getInstance()))) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
+    }
+
+    // The right-clicks that work as usual instead of aiming: on storage (anything holding items: chests, barrels,
+    // shulker boxes, an ender chest, modded storage with an item handler, a chest minecart) it opens it; crouching, on
+    // an empty Toy Gun mount or an empty item frame, it hangs the gun there (ToyGunMountEvents; the frame shows the
+    // flat sprite, its "fixed" view).
+    private static boolean passesThrough(Minecraft pMinecraft) {
+        LocalPlayer player = pMinecraft.player;
+        HitResult hit = pMinecraft.hitResult;
+        if (player == null || pMinecraft.level == null || hit == null) {
+            return false;
+        }
+        boolean crouching = player.isShiftKeyDown();
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockState state = pMinecraft.level.getBlockState(blockHit.getBlockPos());
+            if (crouching) {
+                return state.getBlock() instanceof ToyGunMountBlock && !state.getValue(ToyGunMountBlock.GUN);
+            }
+            if (state.getBlock() instanceof EnderChestBlock) {
+                return true;
+            }
+            BlockEntity entity = pMinecraft.level.getBlockEntity(blockHit.getBlockPos());
+            return entity instanceof Container
+                    || entity != null && entity.getCapability(ForgeCapabilities.ITEM_HANDLER, blockHit.getDirection()).isPresent();
+        }
+        if (hit instanceof EntityHitResult entityHit) {
+            Entity entity = entityHit.getEntity();
+            if (crouching) {
+                return entity instanceof ItemFrame frame && frame.getItem().isEmpty();
+            }
+            return entity instanceof ContainerEntity;
+        }
+        return false;
     }
 
     // Looking down the scope zooms in.

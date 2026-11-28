@@ -58,8 +58,11 @@ public final class AvolitionLayout {
                 || pX >= HELL_LAND_X && pX <= ARCH_X1 && pZ >= OPEN_Z0 && pZ <= OPEN_Z1;
     }
 
-    // How high the dais is at (x, z) above the floor (0 off it).
+    // How high the dais is at (x, z) above the floor (0 off it). Its steps' backs follow the plaza's round edge.
     public static double daisHeight(double pX, double pZ) {
+        if (!onDisc(pX, pZ, PLAZA_X, PLAZA_Z, PLAZA_R)) {
+            return 0;
+        }
         double h = 0;
         for (int i = 0; i < DAIS.length; i++) {
             double[] d = DAIS[i];

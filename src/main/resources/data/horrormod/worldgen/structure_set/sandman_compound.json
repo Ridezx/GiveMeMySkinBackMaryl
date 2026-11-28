@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "horrormod:sandman_compound",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 80,
+    "separation": 24,
+    "salt": 581274923
+  }
+}

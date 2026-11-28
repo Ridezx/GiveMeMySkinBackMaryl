@@ -1,0 +1,7 @@
+{
+  "type": "horrormod:sandman_compound",
+  "biomes": "#horrormod:has_structure/sandman_compound",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

@@ -64,6 +64,12 @@ public class ModEntities {
             () -> EntityType.Builder.<UnnamedChildEntity>of(UnnamedChildEntity::new, MobCategory.MISC)
                     .sized(0.6f, 1.8f).clientTrackingRange(10).noSave().fireImmune().build("unnamed_child"));
 
+    // The unnamed man, in his chair in the house (about 2.9 blocks tall standing; the box is him sitting, legs and all). Saved, since what
+    // he's been given is kept with him.
+    public static final RegistryObject<EntityType<net.ridez.horror.entity.custom.UnnamedManEntity>> unnamed_man = ENTITY_TYPES.register("unnamed_man",
+            () -> EntityType.Builder.<net.ridez.horror.entity.custom.UnnamedManEntity>of(net.ridez.horror.entity.custom.UnnamedManEntity::new, MobCategory.MISC)
+                    .sized(1.7f, 2.2f).clientTrackingRange(10).fireImmune().build("unnamed_man"));
+
     // The jack-in-the-box on the stand beside the boy's throne in Avolition. Never saved; Avolition puts it back.
     public static final RegistryObject<EntityType<JackBoxEntity>> jack_in_the_box = ENTITY_TYPES.register("jack_in_the_box",
             () -> EntityType.Builder.<JackBoxEntity>of(JackBoxEntity::new, MobCategory.MISC)
@@ -78,6 +84,9 @@ public class ModEntities {
                     .sized(0.25f, 0.25f).clientTrackingRange(4).updateInterval(10).build("sandman_bullet"));
 
     // The Hollow: a little taller than a player (it stands about 2 blocks, hunched).
+    public static final RegistryObject<EntityType<net.ridez.horror.entity.custom.DeadSkinwalkerEntity>> dead_skinwalker = ENTITY_TYPES.register("dead_skinwalker",
+            () -> EntityType.Builder.<net.ridez.horror.entity.custom.DeadSkinwalkerEntity>of(net.ridez.horror.entity.custom.DeadSkinwalkerEntity::new, MobCategory.MISC)
+                    .sized(1.5f, 0.8f).clientTrackingRange(10).updateInterval(100).build("dead_skinwalker"));
     public static final RegistryObject<EntityType<HollowEntity>> hollow = ENTITY_TYPES.register("hollow",
             () -> EntityType.Builder.<HollowEntity>of(HollowEntity::new, MobCategory.CREATURE)
                     .sized(0.6f, 1.9f).clientTrackingRange(10).build("hollow"));
@@ -109,6 +118,7 @@ public class ModEntities {
         event.put(skinwalker.get(), SkinwalkerEntity.createAttributes().build());
         event.put(odie.get(), OdieEntity.createAttributes().build());
         event.put(unnamed_child.get(), UnnamedChildEntity.createAttributes().build());
+        event.put(unnamed_man.get(), net.ridez.horror.entity.custom.UnnamedManEntity.createAttributes().build());
         event.put(sandman.get(), SandmanEntity.createAttributes().build());
         event.put(hollow.get(), HollowEntity.createAttributes().build());
         event.put(angel.get(), AngelEntity.createAttributes().build());
@@ -126,6 +136,15 @@ public class ModEntities {
     private static void registerSpawnPlacements(SpawnPlacementRegisterEvent event) {
         event.register(skinwalker.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 ModEntities::canSkinwalkerSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(hollow.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                ModEntities::canHollowSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+    }
+
+    // Hollows spawn naturally only in holy places' grounds (worldgen/HolySpawns adds them there), on solid ground.
+    private static boolean canHollowSpawn(EntityType<HollowEntity> pType, ServerLevelAccessor pLevel, MobSpawnType pReason,
+                                          BlockPos pPos, RandomSource pRandom) {
+        return pReason != MobSpawnType.NATURAL || (net.minecraft.world.entity.Mob.checkMobSpawnRules(pType, pLevel, pReason, pPos, pRandom)
+                && HolyPlaces.inside(pLevel.getLevel(), pPos));
     }
 
     private static boolean canSkinwalkerSpawn(EntityType<SkinwalkerEntity> pType, ServerLevelAccessor pLevel, MobSpawnType pReason,

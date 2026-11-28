@@ -59,6 +59,13 @@ public class HorrorScreens {
         try {
             if (screen.getClass() == GenericMessageScreen.class) {
                 draw(event.getGuiGraphics(), screen, screen.getTitle(), -1);
+            } else if (screen.getClass() == LevelLoadingScreen.class && net.ridez.horror.worldgen.LoadingStatus.line() != null) {
+                // (the world's own places being built, see worldgen/WorldSetup: what, and how far through)
+                float progress = Mth.clamp(net.ridez.horror.worldgen.LoadingStatus.progress(), 0.0F, 1.0F);
+                String detail = net.ridez.horror.worldgen.LoadingStatus.detail();
+                Component line = Component.translatable(net.ridez.horror.worldgen.LoadingStatus.line());
+                if (detail != null) line = line.copy().append("  " + detail);
+                draw(event.getGuiGraphics(), screen, line, progress * 100.0F);
             } else if (screen.getClass() == LevelLoadingScreen.class && PROGRESS != null) {
                 int progress = Mth.clamp(((StoringChunkProgressListener) PROGRESS.get(screen)).getProgress(), 0, 100);
                 draw(event.getGuiGraphics(), screen, Component.translatable("loading.progress", progress), progress);
@@ -85,7 +92,7 @@ public class HorrorScreens {
         }
     }
 
-    private static void draw(GuiGraphics pGuiGraphics, Screen pScreen, Component pMessage, int pProgress) {
+    private static void draw(GuiGraphics pGuiGraphics, Screen pScreen, Component pMessage, float pProgress) {
         int w = pScreen.width, h = pScreen.height;
         backdrop(pGuiGraphics, w, h);
         int y = h / 2 + 4;

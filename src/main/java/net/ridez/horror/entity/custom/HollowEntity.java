@@ -40,8 +40,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 //   hit while it's down starts the 45 seconds over); then it slowly gets back up. Down, it stays where it is: it doesn't
 //   turn or get pushed. Killed while curled up, it falls apart where it lies.
 // - Killed by a Dust Ball (the Toy Gun's, or a Sandman's shot), it shakes violently for a second before falling apart.
-// No natural spawning yet: it's meant to haunt holy places (the Mecca Black Box), which will bring it in once they
-// exist; until then only its spawn egg does.
+// It spawns naturally only in holy places' grounds (the Mecca Black Box), which it haunts: see worldgen/HolySpawns.
 public class HollowEntity extends PathfinderMob implements GeoEntity {
     private static final double STROLL_SPEED = 1.0;
     private static final int STROLL_INTERVAL = 160;                        // sets off about every 8 seconds

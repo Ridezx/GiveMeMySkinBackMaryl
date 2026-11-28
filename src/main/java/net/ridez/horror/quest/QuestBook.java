@@ -11,7 +11,10 @@ import java.util.List;
 // The quests, as the quest menu (J) shows them: main quests, each with its subquests. Starting a main quest starts
 // all its subquests; it's finished once they all are. Where each stands, and where each character lives (the village
 // they were found in), comes from the world's records (CharacterData), shared by every player.
-// (Only Gustav's Quest can be played so far; the others show as not started until they're built.)
+// A main quest is started (for now) by its Start button in the quest menu (later, by a cutscene); its subquests then
+// become available, each started by its character (the Quest button when you talk to them): Walter's (the pizza on his
+// roof) and Gustav's (the dress) so far; the rest say they're not implemented yet.
+// The main quests' own states go to the menu as well, as entries under their own ids.
 public final class QuestBook {
     public record Quest(String id, List<Sub> subs) {
     }
@@ -38,10 +41,35 @@ public final class QuestBook {
         }
     }
 
+    // The characters (the quest book's Subjects), in its order. Until a player has met one (talked to them) or found
+    // them (been to their village while they live there) they're a question mark.
+    public static final List<String> SUBJECTS = List.of("walter", "gustav", "frank", "peter", "bjorn", "mother", "king");
+
+    // The main quest everyone's on (for now, the one), started from the quest menu.
+    public static final String MAIN = "unnamed_man";
+
+    public static boolean mainStarted(MinecraftServer pServer) {
+        return CharacterData.get(pServer).quest(MAIN) != CharacterData.QuestState.NOT_STARTED;
+    }
+
+    public static void startMain(MinecraftServer pServer) {
+        CharacterData data = CharacterData.get(pServer);
+        if (data.quest(MAIN) == CharacterData.QuestState.NOT_STARTED) {
+            data.setQuest(MAIN, CharacterData.QuestState.STARTED);
+            pServer.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.translatable("quest.horrormod.unnamed_man.started"), false);
+        }
+    }
+
     public static List<SubState> states(MinecraftServer pServer) {
         CharacterData data = CharacterData.get(pServer);
         List<SubState> states = new ArrayList<>();
+        for (String subject : SUBJECTS) {                               // (the Subjects: met or found yet, and where they live)
+            Long village = data.villageOf(subject);
+            boolean home = village != null && data.living(subject) != null;
+            states.add(new SubState("subject:" + subject, data.quest(subject), home || data.met(subject), home ? BlockPos.of(village) : BlockPos.ZERO));
+        }
         for (Quest quest : QUESTS) {
+            states.add(new SubState(quest.id(), data.quest(quest.id()), false, BlockPos.ZERO));
             for (Sub sub : quest.subs()) {
                 Long village = data.villageOf(sub.character());
                 boolean found = village != null && data.living(sub.character()) != null;

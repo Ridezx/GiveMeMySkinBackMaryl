@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "horrormod:vault_door",
+    "horrormod:vault_wall",
+    "horrormod:vault_frame",
+    "horrormod:bus",
+    "horrormod:bus_hull",
+    "horrormod:arena_portal",
+    "horrormod:arena_exit"
+  ]
+}

@@ -31,6 +31,8 @@ import java.util.function.Supplier;
 // village's church (no church, no Peter there), and Mother comes with Bjorn, in his building. Which village each lives
 // in is remembered (CharacterData; for the quest menu to show, later). When one dies, everyone is told, and they can
 // turn up in the next new village found (see CharacterEvents).
+// (For now: the custom village is built, with a home for each of them recorded in worldgen/village/VillageData, but
+// they'll be moved into it later.)
 @Mod.EventBusSubscriber(modid = HorrorMod.MOD_ID)
 public class VillageCharacters {
     private static final int CHECK_EVERY = 40;

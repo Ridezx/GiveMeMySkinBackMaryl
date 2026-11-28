@@ -24,6 +24,7 @@ public class CharacterData extends SavedData {
     private final Map<String, QuestState> quests = new HashMap<>();
     private final java.util.Set<Long> villagesSeen = new java.util.HashSet<>();
     private final Map<String, Long> villageOf = new HashMap<>();      // (the village each living character was found in)
+    private final java.util.Set<String> met = new java.util.HashSet<>();   // (characters someone has talked to)
 
     public enum QuestState {
         NOT_STARTED, STARTED, DONE
@@ -78,6 +79,17 @@ public class CharacterData extends SavedData {
         return this.villageOf.get(pCharacter);
     }
 
+    // Has anyone met (talked to) this character? (The quest book shows them from then on.)
+    public boolean met(String pCharacter) {
+        return this.met.contains(pCharacter);
+    }
+
+    public void markMet(String pCharacter) {
+        if (this.met.add(pCharacter)) {
+            this.setDirty();
+        }
+    }
+
     public void setVillageOf(String pCharacter, Long pVillage) {
         if (pVillage == null) {
             this.villageOf.remove(pCharacter);
@@ -112,6 +124,10 @@ public class CharacterData extends SavedData {
         for (String key : homes.getAllKeys()) {
             data.villageOf.put(key, homes.getLong(key));
         }
+        net.minecraft.nbt.ListTag met = pTag.getList("Met", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = 0; i < met.size(); i++) {
+            data.met.add(met.getString(i));
+        }
         return data;
     }
 
@@ -130,6 +146,9 @@ public class CharacterData extends SavedData {
         CompoundTag homes = new CompoundTag();
         this.villageOf.forEach(homes::putLong);
         pTag.put("VillageOf", homes);
+        net.minecraft.nbt.ListTag met = new net.minecraft.nbt.ListTag();
+        this.met.forEach(name -> met.add(net.minecraft.nbt.StringTag.valueOf(name)));
+        pTag.put("Met", met);
         return pTag;
     }
 }

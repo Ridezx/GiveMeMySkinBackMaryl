@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": { "glass": "horrormod:block/mirror", "particle": "horrormod:block/mirror" },
+  "elements": [
+    { "from": [0, 0, 15], "to": [16, 16, 16], "faces": {
+      "north": {"texture": "#glass"}, "south": {"texture": "#glass"},
+      "east": {"uv": [0, 0, 1, 16], "texture": "#glass"}, "west": {"uv": [0, 0, 1, 16], "texture": "#glass"},
+      "up": {"uv": [0, 0, 16, 1], "texture": "#glass"}, "down": {"uv": [0, 0, 16, 1], "texture": "#glass"} } }
+  ]
+}

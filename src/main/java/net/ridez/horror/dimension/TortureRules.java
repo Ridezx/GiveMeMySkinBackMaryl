@@ -28,16 +28,21 @@ public class TortureRules {
         return pPlayer.isCreative() || (pState.is(MeteoritePickaxeItem.METEORITE) && pPlayer.getMainHandItem().is(ModItems.meteorite_pickaxe.get()));
     }
 
+    // (the same goes for the Best Warden's arena)
+    private static boolean noBreaking(net.minecraft.world.level.Level pLevel) {
+        return TortureDimension.isIn(pLevel) || WardenArena.isIn(pLevel);
+    }
+
     @SubscribeEvent
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
-        if (TortureDimension.isIn(event.getEntity().level()) && !mayBreak(event.getEntity(), event.getState())) {
+        if (noBreaking(event.getEntity().level()) && !mayBreak(event.getEntity(), event.getState())) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onBreak(BlockEvent.BreakEvent event) {
-        if (event.getLevel() instanceof net.minecraft.world.level.Level level && TortureDimension.isIn(level) && !mayBreak(event.getPlayer(), event.getState())) {
+        if (event.getLevel() instanceof net.minecraft.world.level.Level level && noBreaking(level) && !mayBreak(event.getPlayer(), event.getState())) {
             event.setCanceled(true);
         }
     }

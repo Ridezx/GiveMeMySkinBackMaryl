@@ -122,7 +122,6 @@ def _gun_parts():
     return tg
 GUN = _gun_parts()
 GUN_FOREND = GUN_SCALE * (GUN.GRIP[2] - 6.0)          # how far in front of the grip her left hand holds the forend (px)
-GUN_STOCK = GUN_SCALE * (17.5 - GUN.GRIP[2])           # how far behind the grip the butt is
 # the head: one continuous flame, not a human head (after Ember in Pixar's Elemental), shaped from the side like the
 # user's brushed outline: a round bulb low at the front where the face would be, bulging forward most at the eyes, the
 # whole flame swept up and far back to a point behind the head as if blown by the wind, its underside running

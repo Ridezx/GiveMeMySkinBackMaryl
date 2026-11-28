@@ -4,6 +4,8 @@
                                                 streaks running down the flow
     tar_still.png / tar_flowing.png             near-black, thick and glossy: faint oily sheen drifting slowly;
                                                 dull streaks creeping down the flow
+and textures/misc/tar_outline.png: the edges of the screen closing in with tar when you're stuck in it (like powder
+snow's frost, brown-black, thicker at the bottom, dripping down from the top; client/TarOverlay draws it).
 
 Like vanilla's: still frames are 16x16, flowing frames 32x32, stacked top to bottom with a .mcmeta saying how long
 each frame lasts. Every frame tiles seamlessly, and the animation loops without a jump. The colours are painted
@@ -104,7 +106,30 @@ TEXTURES = {
     "tar_flowing": (lambda: flowing(32, tar_flow, 8), 4),
 }
 
+def tar_outline(size=256):
+    """The screen's edges thick with tar, clear in the middle; runs dripping down from the top edge."""
+    img = Image.new("RGBA", (size, size))
+    for y in range(size):
+        for x in range(size):
+            u, v = x / size, y / size
+            edge = min(u, 1 - u, v * 1.2, (1 - v) * 0.8)                       # (thicker at the bottom)
+            wobble = 0.03 * (fbm(u * 6, v * 6, 0, 6, 6, 1, 11) - 0.5)
+            drip = 0.0
+            col = int(u * 24)
+            length = 0.08 + 0.22 * fbm(col * 0.37, 0.5, 0, 24, 1, 1, 12)
+            if fbm(col * 0.61, 0.7, 0, 24, 1, 1, 15) > 0.55 and abs((u * 24) % 1 - 0.5) < 0.1 + 0.12 * fbm(col, 0.2, 0, 24, 1, 1, 13):
+                drip = smoothstep(length, length - 0.05, v)                     # (a run hanging from the top)
+            k = max(smoothstep(0.16, 0.02, edge + wobble), drip)
+            sheen = 0.5 + 0.5 * fbm(u * 10, v * 10, 0, 10, 10, 1, 14)
+            r, g, b = mix((22, 14, 9), (52, 34, 20), sheen * 0.6)
+            img.putpixel((x, y), (int(r), int(g), int(b), int(255 * min(1.0, k))))
+    return img
+
+
 if __name__ == "__main__":
+    misc = os.path.join(OUT, "..", "misc")
+    os.makedirs(misc, exist_ok=True)
+    tar_outline().save(os.path.join(misc, "tar_outline.png"))
     for name, (make, frametime) in TEXTURES.items():
         make().save(os.path.join(OUT, name + ".png"))
         with open(os.path.join(OUT, name + ".png.mcmeta"), "w") as f:

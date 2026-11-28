@@ -564,6 +564,12 @@ public class SkinwalkerEntity extends Monster implements GeoEntity {
         this.playAction(this.isOnFours() ? "enraged_windup_on_fours" : "enraged_windup_standing");
     }
 
+    // The unnamed man, turned (Avolition's bad ending: AvolitionFinale): screams at the player and hunts them.
+    public void huntFrom(LivingEntity pTarget) {
+        this.setTarget(pTarget);
+        this.scream();
+    }
+
     // Placeholder: a deep, slowed enderman scream until the mod has its own sounds.
     private void scream() {
         this.playSound(SoundEvents.ENDERMAN_SCREAM, 2.0F, 0.5F);
@@ -718,6 +724,7 @@ public class SkinwalkerEntity extends Monster implements GeoEntity {
             }
             boolean moving = Mth.square(now.x - before.x) + Mth.square(now.z - before.z) > 0.0025;
             double range = player.isCrouching() ? CROUCH_HEAR_RANGE : HEAR_RANGE;
+            if (this.sleeping && this.isBrother()) range = player.isCrouching() ? 0.0 : BROTHER_HEARS;   // (he sleeps deep)
             if (moving && this.distanceToSqr(player) < range * range) {
                 this.hearSound(now);
                 return;
@@ -732,6 +739,9 @@ public class SkinwalkerEntity extends Monster implements GeoEntity {
         }
         if (this.leavingAtDawn || !this.isAlive() || !this.sleeping && (this.knockDoor != null || this.lingerTicks > 0)) {
             return;                                 // (knocking or waiting at a door, it pays footsteps no mind)
+        }
+        if (this.sleeping && this.isBrother() && this.position().distanceToSqr(pos) > BROTHER_HEARS * BROTHER_HEARS) {
+            return;                                 // (King's brother: only a sound close by wakes him)
         }
         if (this.sleeping) {
             this.wakeUp(pos, false);
@@ -816,6 +826,7 @@ public class SkinwalkerEntity extends Monster implements GeoEntity {
             this.alertTicks = 0;
         }
         this.tickDawn();
+        this.tickBrother();
         if (this.isAlive()) {
             this.tickSight();
             this.tickCircle();
@@ -1234,10 +1245,48 @@ public class SkinwalkerEntity extends Monster implements GeoEntity {
         this.lieDown();
     }
 
+    // ---------------------------------------------------------------- King's brother (server side)
+    // King's brother (see worldgen/cave/BrotherCavePiece) sleeps through the day and the night, deeply: only a loud sound
+    // within BROTHER_HEARS blocks wakes him (footsteps, a block broken or placed; not someone crouching). He wakes by
+    // himself only while the sun rises and sets, and then stays where he is, rocking and crying, until it's over and he
+    // goes back to sleep. Anyone who wakes him, he goes after like any Skinwalker.
+    private static final double BROTHER_HEARS = 15.0;
+    private int griefTicks;
+
+    private boolean isBrother() {
+        return this.getPersistentData().getBoolean(net.ridez.horror.worldgen.cave.BrotherCavePiece.KINGS_BROTHER);
+    }
+
+    private static boolean twilight(Level pLevel) {
+        long t = pLevel.getDayTime() % 24000L;
+        return t >= 22500L || t < 1000L || (t >= 11500L && t < 13500L);
+    }
+
+    private void tickBrother() {
+        if (!this.isBrother() || !this.isAlive() || this.getTarget() != null) {
+            return;
+        }
+        if (twilight(this.level())) {
+            if (this.sleeping) {
+                if (this.holdTicks == 0) this.wakeUp(null, true);
+            } else if (this.alertTicks == 0) {
+                this.getNavigation().stop();
+                this.holdTicks = Math.max(this.holdTicks, 20);          // (stays where he is)
+                if (++this.griefTicks % 50 == 0) {                     // (rocking, crying)
+                    this.playAction(this.isOnFours() ? "hurt_on_fours" : "hurt_standing");   // (a sob shaking through him)
+                    this.level().playSound(null, this.blockPosition(), net.ridez.horror.sound.ModSounds.kings_brother_cry.get(),
+                            net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.65F + this.random.nextFloat() * 0.1F);
+                }
+            }
+        } else if (!this.sleeping && this.sleepyTicks == 0 && this.alertTicks == 0 && this.holdTicks == 0) {
+            this.makeSleepy();
+        }
+    }
+
     // ---------------------------------------------------------------- sunrise (server side)
     private void tickDawn() {
-        if (!this.isAlive()) {
-            return;
+        if (!this.isAlive() || this.getPersistentData().getBoolean(net.ridez.horror.worldgen.cave.BrotherCavePiece.KINGS_BROTHER)) {
+            return;                                     // (King's brother stays in his cave)
         }
         boolean day = this.level().isDay();
         if (!day) {

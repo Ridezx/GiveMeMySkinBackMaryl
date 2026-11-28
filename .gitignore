@@ -34,3 +34,15 @@ __pycache__/
 art/angel.bbmodel
 art/hollow.bbmodel
 art/sandman.bbmodel
+
+# reference videos and clips (large, and not ours to publish)
+art/reference/
+# the unnamed man viewer's data (made by art/tools/unnamed_man_model.py --viewer; large)
+art/viewer/*.json
+art/viewer/*.png
+
+# operating system and editor clutter
+.DS_Store
+Thumbs.db
+*~
+*.swp

@@ -36,7 +36,12 @@ final class AvolitionScene {
     private static final double[] HELL = {0.40, 0.33, 0.30}, HEAVEN = {0.95, 0.93, 0.88};
 
     // the raw vertices: position, normal, uv, colour, glowing
-    private static final int RAW = 12;                        // (the last: 1 for a light, drawn at its own colour)
+    private static final int RAW = 13;                        // (11: 1 for a light, drawn at its own colour; 12: its material)
+    // What each surface is made of (each drawn with its own texture): plain stone, the bridges' and platforms' blocks,
+    // flagstones underfoot, the gates' dressed stone
+    // (LAMP_MAT is plain stone too, kept apart so the hanging lamps stay when the heaven side crumbles, still lighting it)
+    static final int STONE_MAT = 0, ASHLAR = 1, PAVING = 2, GATE_STONE_MAT = 3, LAMP_MAT = 4;
+    private int material = STONE_MAT;
     private float[] raw = new float[RAW * 65536];
     private int rawLength;
     private final List<Occluder> occluders = new ArrayList<>();
@@ -46,11 +51,17 @@ final class AvolitionScene {
     float[] vertices;
     int vertexCount;
 
+    // How far along making the scene is (0 to 1), for the loading screen while it's made.
+    static volatile float progress;
+
     static AvolitionScene build() {
+        progress = 0.02F;
         AvolitionScene scene = new AvolitionScene();
         scene.addGeometry();
+        progress = 0.3F;
         scene.addLights();
         scene.light();
+        progress = 1.0F;
         return scene;
     }
 
@@ -118,6 +129,9 @@ final class AvolitionScene {
         r[i + 3] = (float) n.x; r[i + 4] = (float) n.y; r[i + 5] = (float) n.z;
         r[i + 6] = (float) u; r[i + 7] = (float) w;
         r[i + 8] = (float) tint[0]; r[i + 9] = (float) tint[1]; r[i + 10] = (float) tint[2]; r[i + 11] = this.emissive ? 1 : 0;
+        // (the bridges' and platforms' tops, where you walk, are flagstones)
+        boolean underfoot = this.material == ASHLAR && n.y > 0.9 && Math.abs(p.y - F) < 0.2;
+        r[i + 12] = underfoot ? PAVING : this.material;
         this.rawLength += RAW;
     }
 
@@ -423,29 +437,12 @@ final class AvolitionScene {
         this.cylinder(v(cx, t, cz), v(cx, F - 0.8, cz), r, r, 72, 1.0, side, false, false, false);
         this.annulus(cx, F - 0.8, cz, d, r, 0.4, 72, false, x -> side);
         this.cylinder(v(cx, F - 0.8, cz), v(cx, F - 27, cz), d, d, 72, 2.0, side, false, false, false);
-        for (double y : new double[]{F - 6.2, F - 24}) {
+        for (double y : new double[]{F - 6.2 + 0.05, F - 24 + 0.05}) {        // (just above the bridges' cornices, not level)
             this.cylinder(v(cx, y, cz), v(cx, y - 0.6, cz), d + 0.45, d + 0.45, 72, 1.0, side, true, true, false);
         }
         this.cylinder(v(cx, F - 27, cz), v(cx, F - 32, cz), d, r * 0.5, 72, 2.0, side, false, false, false);
         this.cylinder(v(cx, F - 32, cz), v(cx, F - 40, cz), r * 0.5, r * 0.5, 48, 2.0, side, false, false, false);
         this.cylinder(v(cx, F - 40, cz), v(cx, BOTTOM, cz), r * 0.5, r * 0.5, 48, 8.0, side, false, false, false);
-    }
-
-    // The black archway's round arch: half a thick ring standing on the piers, from x0 to x1, round (yc, zc).
-    private void archRing(double x0, double x1, double yc, double zc, double ri, double ro, int seg, double[] tint) {
-        for (int i = 0; i < seg; i++) {
-            double a0 = Math.PI * i / seg, a1 = Math.PI * (i + 1) / seg;
-            V r0 = v(0, Math.sin(a0), Math.cos(a0)), r1 = v(0, Math.sin(a1), Math.cos(a1));
-            V i0a = v(x0, yc + ri * r0.y, zc + ri * r0.z), o0a = v(x0, yc + ro * r0.y, zc + ro * r0.z);
-            V i1a = v(x0, yc + ri * r1.y, zc + ri * r1.z), o1a = v(x0, yc + ro * r1.y, zc + ro * r1.z);
-            V i0b = i0a.add(v(x1 - x0, 0, 0)), o0b = o0a.add(v(x1 - x0, 0, 0)), i1b = i1a.add(v(x1 - x0, 0, 0)), o1b = o1a.add(v(x1 - x0, 0, 0));
-            this.flat(i0a, o0a, o1a, i1a, X.mul(-1), tint);
-            this.flat(i0b, o0b, o1b, i1b, X, tint);
-            this.quad(new V[]{o0a, o0b, o1b, o1a}, new V[]{r0, r0, r1, r1}, null, tint);
-            V m0 = r0.mul(-1), m1 = r1.mul(-1);
-            this.quad(new V[]{i0a, i0b, i1b, i1a}, new V[]{m0, m0, m1, m1}, null, tint);
-        }
-        this.occluders.add(Occluder.arch(x0, x1, yc, zc, ri, ro));
     }
 
     // Smooth value noise, 0..1.
@@ -482,12 +479,25 @@ final class AvolitionScene {
     // The wall of fire runs straight behind the gatehouse (WALL_X), level with the archway, so the archway opens onto
     // it; beyond the gatehouse it runs on along the right side and curves back towards the paths, where it breaks
     // up into the dark (drawn by AvolitionRenderer). s is how far along it, from the archway (WALL_S at either end).
-    static final double WALL_X = ARCH_X1 + 1.5, WALL_STRAIGHT = 150, WALL_BEND = 70, WALL_S = WALL_STRAIGHT + WALL_BEND * Math.toRadians(110);
+    static final double WALL_X = ARCH_X1 + 1.5, WALL_STRAIGHT = 300, WALL_BEND = 140, WALL_S = WALL_STRAIGHT + WALL_BEND * Math.toRadians(110);
+
+    // (round the gatehouse the wall stands further back, PORTAL_PUSH blocks, so it doesn't come through the portal: flat
+    // across PORTAL_FLAT blocks either side, easing gently back to the wall's line over the next PORTAL_EASE)
+    static final double PORTAL_PUSH = 12, PORTAL_FLAT = 60, PORTAL_EASE = 110;
+
+    private static double portalPush(double s) {
+        double a = Math.abs(s);
+        if (a <= PORTAL_FLAT) {
+            return PORTAL_PUSH;
+        }
+        double k = Math.min(1, (a - PORTAL_FLAT) / PORTAL_EASE);
+        return PORTAL_PUSH * (1 - k * k * (3 - 2 * k));
+    }
 
     static double[] wallPoint(double s) {
         double a = Math.abs(s), sign = Math.signum(s);
         if (a <= WALL_STRAIGHT) {
-            return new double[]{WALL_X, MID_Z + s};
+            return new double[]{WALL_X + portalPush(s), MID_Z + s};
         }
         double phi = (a - WALL_STRAIGHT) / WALL_BEND;
         return new double[]{WALL_X - WALL_BEND * (1 - Math.cos(phi)), MID_Z + sign * (WALL_STRAIGHT + WALL_BEND * Math.sin(phi))};
@@ -543,18 +553,6 @@ final class AvolitionScene {
         this.ellipsoid(this.fr.p(c), this.fr.dir(X), this.fr.dir(Y), this.fr.dir(Z), rx * this.fr.s, ry * this.fr.s, rz * this.fr.s, t);
     }
 
-    private void stor(V c, V n, double pR, double pr, double[] t) {
-        this.torus(this.fr.p(c), this.fr.dir(n), pR * this.fr.s, pr * this.fr.s, 64, 10, t);
-    }
-
-    private void shexa(double[][] corners, double[] t) {
-        V[] c = new V[8];
-        for (int i = 0; i < 8; i++) {
-            c[i] = this.fr.p(corners[i][0], corners[i][1], corners[i][2]);
-        }
-        this.hexa(c, t);
-    }
-
     // a thin curved sheet (seen from both sides), from a surface in the statue's frame
     private void ssheet(java.util.function.BiFunction<Double, Double, V> f, int nu, int nv, double[] t) {
         V[][] p = new V[nu + 1][nv + 1];
@@ -575,23 +573,6 @@ final class AvolitionScene {
         }
     }
 
-    // a tube along a curve (a list of points in the statue's frame), its radius from r0 to r1
-    private void stube(List<V> pts, double r0, double r1, double[] t) {
-        for (int i = 0; i + 1 < pts.size(); i++) {
-            double ra = r0 + (r1 - r0) * i / (pts.size() - 1), rb = r0 + (r1 - r0) * (i + 1) / (pts.size() - 1);
-            this.cylinder(this.fr.p(pts.get(i)), this.fr.p(pts.get(i + 1)), ra * this.fr.s, rb * this.fr.s, 12, 50, t, i == 0, i + 2 == pts.size(), false);
-        }
-    }
-
-    private static List<V> bezier(V a, V b, V c, int n) {
-        List<V> pts = new ArrayList<>();
-        for (int i = 0; i <= n; i++) {
-            double t = (double) i / n;
-            pts.add(a.mul((1 - t) * (1 - t)).add(b.mul(2 * t * (1 - t))).add(c.mul(t * t)));
-        }
-        return pts;
-    }
-
     // ================================================================ the statues along the long path
     // Along the long path, out in the void either side: huge guardians in pairs facing each other across it (GUARDS, every
     // 60 blocks), and between each two pairs a pair of giant Heroine dolls facing each other across it (HEROINES),
@@ -602,11 +583,12 @@ final class AvolitionScene {
     static final double GUARD_OUT = 30, GUARD_SCALE = 3, GUARD_FEET = F - 30;
     static final double HEROINE_OUT = 24, HEROINE_SCALE = 6, HEROINE_FEET = F - 50;
 
-    // A Heroine's head: its vertices (in its own units, round its pivot), and where it stands and faces.
+    // A Heroine: her head's vertices (in its own units, round its pivot), where it stands and faces, and the rest of her
+    // (in the world, as built), both drawn apart from the scene in her own marble.
     static final class Head {
-        float[] vertices;
-        int vertexCount;
-        int start, end;                                     // (its vertices in the scene, while it's being built)
+        float[] vertices, bodyVertices;
+        int vertexCount, bodyCount;
+        int start, end, bodyStart, bodyEnd;                 // (her vertices in the scene, while it's being built)
         final V pivot;
         final double yaw, scale, sectionX;
 
@@ -624,103 +606,68 @@ final class AvolitionScene {
         return new Frame(v(x, GUARD_FEET, MID_Z + side * GUARD_OUT), side < 0 ? 0 : Math.PI, 0, GUARD_SCALE);
     }
 
-    private static final double[] EYE = {0.86, 0.85, 0.82};
-
-    // ---- a face: an egg-shaped head whose front is sculpted (brow, eye sockets with the eyeballs in them, a nose,
-    // cheekbones, lips, a chin, ears), in the current frame; returns where its eyes are (in the frame's units)
-    private List<double[]> face(V c, double rx, double ry, double rz, boolean female, double[] tint) {
-        int nt = 36, np = 48;
-        V[][] p = new V[np + 1][nt + 1];
-        boolean[][] eye = new boolean[np + 1][nt + 1];
-        double nose = female ? 0.7 : 1.0, lips = female ? 1.35 : 1.0, brow = female ? 0.6 : 1.0;
-        for (int i = 0; i <= np; i++) {
-            double ti = 2.0 * i / np - 1;                                  // (crowded towards the face, straight ahead)
-            double ph = Math.PI * Math.signum(ti) * Math.pow(Math.abs(ti), 1.8);
-            for (int j = 0; j <= nt; j++) {
-                double tj = 2.0 * j / nt - 1;
-                double th = Math.PI / 2 + Math.PI / 2 * Math.signum(tj) * Math.pow(Math.abs(tj), 1.5);
-                double u = Math.sin(th) * Math.sin(ph), vv = Math.cos(th), w = Math.sin(th) * Math.cos(ph);
-                double front = smooth(0.0, 0.5, w), d = 0;
-                d += brow * 0.07 * Math.exp(-sq((vv - 0.22) / 0.07) - sq(u / 0.45)) * front;
-                for (int s = -1; s <= 1; s += 2) {
-                    double eu = u - s * 0.3, ev = vv - 0.07;
-                    d -= 0.10 * Math.exp(-(eu * eu + ev * ev) / 0.012) * front;              // the socket
-                    d += 0.08 * Math.exp(-(eu * eu + ev * ev) / 0.005) * front;              // the eyeball in it
-                    eye[i][j] |= eu * eu + ev * ev < 0.0035 && w > 0;
-                    d += 0.04 * Math.exp(-sq((Math.abs(u) - 0.42) / 0.12) - sq((vv + 0.02) / 0.1)) * front / 2;   // cheekbone
-                }
-                if (vv < 0.16 && vv > -0.24) {                                                 // the nose
-                    double a = 0.05 + 0.17 * Math.pow((0.16 - vv) / 0.4, 1.5);
-                    if (vv < -0.18) {
-                        a *= Math.max(0, 1 - (-0.18 - vv) / 0.06);
-                    }
-                    d += nose * a * Math.exp(-sq(u / (0.06 + 0.05 * (0.16 - vv)))) * front;
-                }
-                d += lips * 0.055 * Math.exp(-sq(u / 0.2) - sq((vv + 0.36) / 0.05)) * front;   // lips, and the line between
-                d -= 0.03 * Math.exp(-sq(u / 0.18) - sq((vv + 0.38) / 0.012)) * front;
-                d += 0.07 * Math.exp(-sq(u / 0.18) - sq((vv + 0.6) / 0.1)) * front;            // chin
-                d += 0.09 * Math.exp(-sq(w / 0.15) - sq(vv / 0.2)) * Math.pow(Math.abs(u), 8);   // ears
-                double jaw = 1 - (female ? 0.24 : 0.16) * smooth(0.0, -0.8, vv);
-                double r = 1 + d;
-                p[i][j] = this.fr.p(c.add(v(u * rx * jaw * r, vv * ry * r, w * rz * r)));
-            }
-        }
-        for (int i = 0; i < np; i++) {
-            for (int j = 0; j < nt; j++) {
-                V[] q = {p[i][j], p[i + 1][j], p[i + 1][j + 1], p[i][j + 1]};
-                V n = q[1].sub(q[0]).add(q[2].sub(q[3])).cross(q[3].sub(q[0]).add(q[2].sub(q[1])));
-                V out = q[0].add(q[2]).mul(0.5).sub(this.fr.p(c));
-                if (n.dot(out) < 0) {
-                    n = n.mul(-1);
-                }
-                n = n.norm();
-                this.quad(q, new V[]{n, n, n, n}, null, eye[i][j] ? EYE : tint);
-            }
-        }
-        List<double[]> eyes = new ArrayList<>();
-        for (int s = -1; s <= 1; s += 2) {
-            double u = s * 0.3, vv = 0.07, w = Math.sqrt(1 - u * u - vv * vv);
-            V e = c.add(v(u * rx, vv * ry, w * rz));
-            eyes.add(new double[]{e.x, e.y, e.z, 0.08 * (rx + ry + rz) / 3});
-        }
-        return eyes;
-    }
-
     private static double sq(double x) {
         return x * x;
     }
 
-    // ---- the Heroine statues: a pair facing each other across the path at x, standing far down in the void: marble
-    // (HeroineStatue, sculpted in art/tools/statue_design.py), lit evenly all over, as if painted round with light (only
+    // ---- the Heroine statues: a pair facing each other across the path at x, standing far down in the void on stands
+    // of their own marble (a stepped plinth on a column going on down into the dark, so they don't float): marble
+    // (StatueModel, sculpted in art/tools/statue_design.py), lit evenly all over, as if painted round with light (only
     // softly shaded by which way the stone faces, so the form still reads); her head made apart, to be turned
     private void heroinePair(double x) {
-        HeroineStatue statue = HeroineStatue.get();
+        StatueModel statue = StatueModel.get(StatueModel.HEROINE);
         for (int side = -1; side <= 1; side += 2) {
             double z = MID_Z + side * HEROINE_OUT, yaw = side < 0 ? 0 : Math.PI;
             this.fr = new Frame(v(x, HEROINE_FEET, z), yaw, 0, HEROINE_SCALE);
             Head head = new Head(this.fr.p(statue.pivotX, statue.pivotY, statue.pivotZ), yaw, HEROINE_SCALE, x);
-            this.sculpt(statue.body);
-            head.start = this.rawLength / RAW;
-            this.sculpt(statue.head);
+            head.bodyStart = this.rawLength / RAW;
+            this.heroineStand();
+            this.sculpt(statue.body, true, MARBLE_LIT);
+            head.bodyEnd = head.start = this.rawLength / RAW;
+            this.sculpt(statue.head, true, MARBLE_LIT);
             head.end = this.rawLength / RAW;
             this.heads.add(head);
         }
     }
 
-    private static final double[] MARBLE_LIT = {0.86, 0.84, 0.8};
+    private static final double[] MARBLE_LIT = {1.0, 1.0, 1.0};      // (the marble texture has her colour)
+    private static final double STATUE_TILE = 10.0;                  // (her marble repeats every this many blocks)
 
-    private void sculpt(HeroineStatue.Mesh pMesh) {
+    // Her stand, in her own frame (her feet on its top at y = 0): a plinth, a wider step under it, and a column going on
+    // down out of sight; drawn in her marble, evenly lit like her.
+    private void heroineStand() {
+        double[] tint = {0.78, 0.78, 0.78};
+        double bottom = (BOTTOM - HEROINE_FEET) / HEROINE_SCALE;
         this.emissive = true;
+        this.sbox(-2.05, -0.7, -1.55, 2.05, -0.004, 2.25, tint);                     // the plinth
+        this.sbox(-2.35, -1.25, -1.85, 2.35, -0.7, 2.55, new double[]{0.7, 0.7, 0.7});   // the step under it
+        this.sbox(-1.8, bottom, -1.3, 1.8, -1.25, 2.0, new double[]{0.66, 0.66, 0.66});  // the column, down into the dark
+        this.emissive = false;
+    }
+
+    // A statue's mesh, in the current frame, textured every STATUE_TILE blocks from whichever side each quad faces most:
+    // lit evenly (emissive, shaded a little by which way it faces, like the Heroines) or by the scene's lights.
+    private void sculpt(StatueModel.Mesh pMesh, boolean pEvenly, double[] pTint) {
+        this.emissive = pEvenly;
         V[] p = new V[4], n = new V[4];
-        double[][] tints = new double[4][];
+        double[][] tints = new double[4][], uv = new double[4][];
         for (double[] q : pMesh.quads) {
+            double ax = 0, ay = 0, az = 0;
             for (int c = 0; c < 4; c++) {
                 p[c] = this.fr.p(q[c * 6], q[c * 6 + 1], q[c * 6 + 2]);
                 n[c] = this.fr.dir(v(q[c * 6 + 3], q[c * 6 + 4], q[c * 6 + 5]));
-                double shade = 0.62 + 0.24 * Math.max(0, q[c * 6 + 4]) + 0.14 * Math.max(0, q[c * 6 + 5]);
-                tints[c] = new double[]{MARBLE_LIT[0] * shade, MARBLE_LIT[1] * shade, MARBLE_LIT[2] * shade};
+                ax += Math.abs(n[c].x);
+                ay += Math.abs(n[c].y);
+                az += Math.abs(n[c].z);
+                double shade = pEvenly ? 0.62 + 0.24 * Math.max(0, q[c * 6 + 4]) + 0.14 * Math.max(0, q[c * 6 + 5]) : 1.0;
+                tints[c] = new double[]{pTint[0] * shade, pTint[1] * shade, pTint[2] * shade};
             }
-            this.quad(p, n, null, tints);
+            for (int c = 0; c < 4; c++) {                    // (the marble laid on from whichever side it faces most)
+                uv[c] = ay >= ax && ay >= az ? new double[]{p[c].x / STATUE_TILE, p[c].z / STATUE_TILE}
+                        : ax >= az ? new double[]{p[c].z / STATUE_TILE, -p[c].y / STATUE_TILE}
+                        : new double[]{p[c].x / STATUE_TILE, -p[c].y / STATUE_TILE};
+            }
+            this.quad(p, n, uv, tints);
         }
         this.emissive = false;
     }
@@ -730,14 +677,32 @@ final class AvolitionScene {
     // (after Cleveland's Hope Memorial Bridge): each a tall stepped stone pylon going on down out of sight, a robed figure
     // carved standing on its face, holding the Holy Text before his chest, stylised wings carved fanning up behind
     // him, chevrons over his head, fluting down its sides; a light at his feet shining up over him.
+    // (each whole guardian, pylon and all, is taken out of the scene to be drawn in his own darker stone)
+    static final class Piece {
+        final double x, z;
+        int start, end, count;
+        float[] vertices;
+
+        Piece(double pX, double pZ) {
+            this.x = pX;
+            this.z = pZ;
+        }
+    }
+
+    final List<Piece> guardianPieces = new ArrayList<>();
+
     private void guardianPair(double x) {
-        double[] stone = {0.62, 0.60, 0.56};
+        double[] stone = {0.86, 0.86, 0.86};
         for (int side = -1; side <= 1; side += 2) {
             this.fr = guardFrame(x, side);
+            Piece piece = new Piece(x, MID_Z + side * GUARD_OUT);
+            piece.start = this.rawLength / RAW;
             double bottom = (BOTTOM - GUARD_FEET) / GUARD_SCALE;
-            this.obox(this.fr.p(0, (bottom + 1.2) / 2, -1.7), this.fr.dir(X), this.fr.dir(Y), this.fr.dir(Z), 2.2 * GUARD_SCALE,
-                    (1.2 - bottom) / 2 * GUARD_SCALE, 1.7 * GUARD_SCALE, 12.0, stone, false, true);   // the pylon, down out of sight
+            this.obox(this.fr.p(0, (bottom + 0.6) / 2, -1.7), this.fr.dir(X), this.fr.dir(Y), this.fr.dir(Z), 2.2 * GUARD_SCALE,
+                    (0.6 - bottom) / 2 * GUARD_SCALE, 1.7 * GUARD_SCALE, 12.0, stone, false, true);   // the pylon, down out of sight
             this.guardian(stone);
+            piece.end = this.rawLength / RAW;
+            this.guardianPieces.add(piece);
         }
     }
 
@@ -768,40 +733,14 @@ final class AvolitionScene {
             for (int k = 0; k < 6; k++) {
                 double a = Math.toRadians(58 + k * 8), len = 3.4 + k * 0.55;
                 V dir = v(side * Math.cos(a), Math.sin(a), 0);
-                V c = v(side * 0.9, 12.6 - k * 0.55, 0.12).add(dir.mul(len / 2));
+                V c = v(side * 0.9, 12.6 - k * 0.55, 0.12 + k * 0.025).add(dir.mul(len / 2));   // (each its own depth)
                 this.sobox(c, dir, v(-dir.y, dir.x, 0), len / 2, 0.22, 0.12, k % 2 == 0 ? stone : dark);
             }
         }
-        // the figure: robe and its pleats, sash, chest, shoulders and arms
-        this.sbox(-0.95, 1.2, 0, 0.95, 1.8, 0.9, stone);
-        this.shexa(new double[][]{{-0.95, 1.8, 0}, {0.95, 1.8, 0}, {0.95, 1.8, 0.95}, {-0.95, 1.8, 0.95},
-                {-1.25, 9.2, 0}, {1.25, 9.2, 0}, {1.25, 9.2, 1.05}, {-1.25, 9.2, 1.05}}, stone);
-        for (int k = -2; k <= 2; k++) {
-            double px = k * 0.4;
-            this.sbox(px - 0.07, 2.0, 0.9, px + 0.07, 8.9, 1.12, dark);
-        }
-        this.sbox(-1.3, 9.0, 0, 1.3, 9.5, 1.15, stone);
-        this.shexa(new double[][]{{-1.25, 9.5, 0}, {1.25, 9.5, 0}, {1.25, 9.5, 1.05}, {-1.25, 9.5, 1.05},
-                {-1.5, 13.2, 0}, {1.5, 13.2, 0}, {1.5, 13.2, 0.95}, {-1.5, 13.2, 0.95}}, stone);
-        for (int side = -1; side <= 1; side += 2) {
-            this.sell(v(1.45 * side, 12.9, 0.5), 0.55, 0.5, 0.5, stone);
-            this.scyl(v(1.5 * side, 12.7, 0.55), v(1.45 * side, 10.6, 0.85), 0.38, 0.36, 12, stone, false);
-            this.sell(v(1.45 * side, 10.6, 0.85), 0.36, 0.36, 0.36, stone);
-            this.scyl(v(1.45 * side, 10.6, 0.85), v(0.95 * side, 11.1, 1.45), 0.33, 0.3, 12, stone, false);
-        }
-        // the Holy Text held before his chest, a cross on its cover, his hands either side
-        this.sbox(-0.85, 10.5, 1.1, 0.85, 11.95, 1.75, stone);
-        this.sbox(-0.8, 10.55, 1.75, 0.8, 11.9, 1.8, dark);
-        this.sbox(-0.08, 10.8, 1.8, 0.08, 11.7, 1.86, stone);
-        this.sbox(-0.35, 11.3, 1.8, 0.35, 11.45, 1.86, stone);
-        for (int side = -1; side <= 1; side += 2) {
-            this.sell(v(0.95 * side, 11.15, 1.45), 0.28, 0.32, 0.28, stone);
-        }
-        // neck and head: a sculpted face, a band round the brow and a flat crown
-        this.scyl(v(0, 13.2, 0.5), v(0, 13.9, 0.55), 0.35, 0.35, 12, stone, false);
-        this.face(v(0, 14.75, 0.6), 0.62, 0.78, 0.6, false, stone);
-        this.stor(v(0, 15.3, 0.55), Y, 0.62, 0.12, stone);
-        this.sbox(-0.62, 15.4, 0.0, 0.62, 16.1, 1.05, stone);
+        // the figure (StatueModel, sculpted in art/tools/statue_design.py), lit by the scene's lights like the rest of him
+        this.detail = false;
+        this.sculpt(StatueModel.get(StatueModel.GUARDIAN).body, false, stone);
+        this.detail = true;
         this.detail = false;
     }
 
@@ -1051,11 +990,11 @@ final class AvolitionScene {
     // a red hanging behind it, a cushion on a stand beside it: where he sits like a king.
     private void throne() {
         double t = F + DAIS_H;
-        double prev = F - 3;
-        for (int i = 0; i < DAIS.length; i++) {
+        double prev = F - 0.7;                                      // (inside the platform's rim, so nothing shows under it)
+        for (int i = 0; i < DAIS.length; i++) {                     // its steps, each following the platform's curve behind
             double[] d = DAIS[i];
             double top = F + DAIS_H * (i + 1) / DAIS.length;
-            this.box(d[0], prev, d[1], d[2], top, d[3], 1.0, MARBLE, i == 0);
+            this.daisTier(d[0], d[1], d[2], d[3], prev, top, MARBLE);
             prev = top;
         }
         // the runner: up the treads and risers to the throne, gold along its edges
@@ -1076,13 +1015,29 @@ final class AvolitionScene {
             this.box(cx + sx - 0.11, t + 1.45, cz - 0.6, cx + sx + 0.11, t + 1.6, cz + 0.66, 0.5, GOLDWOOD, true);  // the arms
             this.sell0(v(cx + sx, t + 1.62, cz + 0.6), 0.12, GOLD);
         }
-        this.box(cx - 0.8, t, cz - 0.86, cx + 0.8, t + 4.6, cz - 0.56, 0.5, GOLDWOOD, false);                   // the back
-        this.box(cx - 0.58, t + 1.05, cz - 0.56, cx + 0.58, t + 4.2, cz - 0.5, 0.5, VELVET, false);             // its velvet
-        for (int k = 0; k < 4; k++) {                                                                            // the crest, stepping up
-            double w = 0.8 - k * 0.17;
-            this.box(cx - w, t + 4.6 + k * 0.22, cz - 0.84, cx + w, t + 4.82 + k * 0.22, cz - 0.58, 0.5, GOLDWOOD, false);
+        // the back: dark carved wood, its top a round arch, gold round its edge, a gold medallion on its back; the
+        // velvet inside it buttoned in gold; upholstered wings either side, angled forward, so it holds him
+        this.box(cx - 0.8, t, cz - 0.86, cx + 0.8, t + 4.3, cz - 0.56, 0.5, DARKWOOD, false);
+        this.archSlab(cx, t + 4.3, cz - 0.86, cz - 0.56, 0.8, DARKWOOD);
+        this.archSlab(cx, t + 4.3, cz - 0.92, cz - 0.86, 0.86, GOLD);                                         // (its gold rim, behind)
+        this.box(cx - 0.86, t + 0.3, cz - 0.92, cx - 0.8, t + 4.3, cz - 0.5, 0.5, GOLD, false);
+        this.box(cx + 0.8, t + 0.3, cz - 0.92, cx + 0.86, t + 4.3, cz - 0.5, 0.5, GOLD, false);
+        this.box(cx - 0.5, t + 1.6, cz - 0.95, cx + 0.5, t + 3.6, cz - 0.92, 0.5, VELVET_DARK, false);         // a panel on its back
+        this.sell0(v(cx, t + 2.6, cz - 0.98), 0.22, GOLD);
+        this.box(cx - 0.58, t + 1.05, cz - 0.56, cx + 0.58, t + 4.3, cz - 0.5, 0.5, VELVET, false);             // its velvet
+        this.archSlab(cx, t + 4.3, cz - 0.56, cz - 0.5, 0.58, VELVET);
+        for (int j = 0; j < 4; j++) {                                                                            // (buttoned)
+            for (int k = -1; k <= 1; k++) {
+                this.sell0(v(cx + k * 0.32 + (j % 2) * 0.16 - 0.08, t + 1.55 + j * 0.75, cz - 0.48), 0.045, GOLD);
+            }
         }
-        this.sell0(v(cx, t + 5.75, cz - 0.71), 0.24, GOLD);
+        for (int side = -1; side <= 1; side += 2) {                                                              // the wings
+            V a = v(cx + side * 0.8, t + 1.6, cz - 0.7), dir = v(side * 0.42, 0, 0.9).norm();
+            V c = a.add(dir.mul(0.42)).add(v(0, 1.2, 0));
+            this.obox(c, dir, Y, dir.cross(Y), 0.42, 1.2, 0.08, 0.5, VELVET, false, false);
+            this.obox(c.add(dir.cross(Y).mul(-side * 0.1)), dir, Y, dir.cross(Y), 0.44, 1.22, 0.03, 0.5, GOLD, false, false);
+        }
+        this.sell0(v(cx, t + 5.25, cz - 0.71), 0.24, GOLD);
         for (double sx : new double[]{-0.82, 0.82}) {
             this.cylinder(v(cx + sx, t, cz - 0.71), v(cx + sx, t + 4.95, cz - 0.71), 0.11, 0.11, 10, 1.0, GOLD, false, false, true);
             this.sell0(v(cx + sx, t + 5.08, cz - 0.71), 0.17, GOLD);
@@ -1113,6 +1068,65 @@ final class AvolitionScene {
         this.cylinder(v(sx, t + 1.25, sz), v(sx, t + 1.32, sz), 0.42, 0.42, 16, 0.5, GOLD, true, true, false);
     }
 
+    private static final double[] DARKWOOD = {0.3, 0.17, 0.09}, VELVET_DARK = {0.4, 0.05, 0.06};
+
+    // A slab shaped like a half disc standing upright (an arch's top), round (cx, cy), from z0 to z1, radius r.
+    private void archSlab(double cx, double cy, double z0, double z1, double r, double[] tint) {
+        int seg = 16;
+        for (int q = 0; q < seg; q++) {
+            double a0 = Math.PI * q / seg, a1 = Math.PI * (q + 1) / seg;
+            V p0 = v(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, 0), p1 = v(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, 0);
+            V c = v(cx, cy, 0);
+            for (double z : new double[]{z0, z1}) {
+                V n = z == z0 ? Z.mul(-1) : Z;
+                V cc = v(c.x, c.y, z), q0 = v(p0.x, p0.y, z), q1 = v(p1.x, p1.y, z);
+                this.quad(new V[]{cc, q0, q1, q1}, new V[]{n, n, n, n}, null, tint);
+            }
+            V n0 = v(Math.cos(a0), Math.sin(a0), 0), n1 = v(Math.cos(a1), Math.sin(a1), 0);
+            this.quad(new V[]{v(p0.x, p0.y, z0), v(p1.x, p1.y, z0), v(p1.x, p1.y, z1), v(p0.x, p0.y, z1)}, new V[]{n0, n1, n1, n0}, null, tint);
+        }
+    }
+
+    // One step of the dais: x0..x1, z0..z1, from y0 up to y1, its corners rounded and its back trimmed to the platform's
+    // round edge (so nothing hangs out over the drop), its top and sides.
+    private void daisTier(double x0, double z0, double x1, double z1, double y0, double y1, double[] tint) {
+        double cr = 0.6, edge = PLAZA_R - 0.08;
+        List<V> outline = new ArrayList<>();
+        double[][] arcs = {{x1 - cr, z1 - cr, 0.5 * Math.PI}, {x1 - cr, z0 + cr, 0}, {x0 + cr, z0 + cr, -0.5 * Math.PI}, {x0 + cr, z1 - cr, Math.PI}};
+        for (int c = 0; c < 4; c++) {
+            for (int k = 0; k <= 6; k++) {
+                double a = arcs[c][2] - (k / 6.0) * (Math.PI / 2);
+                outline.add(v(arcs[c][0] + Math.cos(a) * cr, 0, arcs[c][1] + Math.sin(a) * cr));
+            }
+        }
+        for (int i = 0; i < outline.size(); i++) {
+            V p = outline.get(i);
+            double dx = p.x - PLAZA_X, dz = p.z - PLAZA_Z, d = Math.sqrt(dx * dx + dz * dz);
+            if (d > edge) {
+                outline.set(i, v(PLAZA_X + dx / d * edge, 0, PLAZA_Z + dz / d * edge));
+            }
+        }
+        double mx = 0, mz = 0;
+        for (V p : outline) {
+            mx += p.x / outline.size();
+            mz += p.z / outline.size();
+        }
+        V centre = v(mx, y1, mz);
+        for (int i = 0; i < outline.size(); i++) {
+            V a = outline.get(i), b = outline.get((i + 1) % outline.size());
+            if (a.sub(b).len() < 1e-6) {
+                continue;
+            }
+            V at = v(a.x, y1, a.z), bt = v(b.x, y1, b.z), ab = v(a.x, y0, a.z), bb = v(b.x, y0, b.z);
+            this.quad(new V[]{centre, at, bt, bt}, new V[]{Y, Y, Y, Y}, null, tint);                          // its top
+            V n = v(b.z - a.z, 0, -(b.x - a.x)).norm();
+            if (n.x * (a.x - mx) + n.z * (a.z - mz) < 0) {
+                n = n.mul(-1);
+            }
+            this.quad(new V[]{ab, bb, bt, at}, new V[]{n, n, n, n}, null, tint);                              // its side
+        }
+    }
+
     private void sell0(V c, double r, double[] t) {
         this.ellipsoid(c, X, Y, Z, r, r, r, t);
     }
@@ -1133,6 +1147,7 @@ final class AvolitionScene {
     // ================================================================ the scene
     private void addGeometry() {
         // ---- the paths (bridges), the plaza and the two landings, and the lights set into the paths
+        this.material = ASHLAR;
         this.bridge(false, ENTRY_Z0, ENTRY_Z1, ENTRY_X0, ENTRY_X1, STONE);
         DoubleFunction<double[]> plazaTop = r -> (r > 9.0 && r < 9.4) || (r > 4.0 && r < 4.3) ? INLAY : STONE;
         this.platform(PLAZA_X, PLAZA_Z, PLAZA_R, plazaTop, STONE);
@@ -1142,19 +1157,25 @@ final class AvolitionScene {
         this.platform(LANDING_X, LANDING_Z, LANDING_R, landingTop, HEAVEN);
         DoubleFunction<double[]> hellTop = r -> (r > 8.6 && r < 9.0) ? new double[]{0.25, 0.2, 0.19} : HELL;
         this.platform(HELL_LAND_X, HELL_LAND_Z, HELL_LAND_R, hellTop, HELL);
+        this.material = STONE_MAT;
+        this.material = LAMP_MAT;
         for (Lamp lamp : lamps()) {
             this.lamp(lamp);
         }
+        this.material = STONE_MAT;
 
 
         // ---- the throne on its dais
         this.throne();
 
         // ---- the gatehouse, its arch the archway
+        this.material = GATE_STONE_MAT;
         this.gatehouse();
+        this.material = STONE_MAT;
 
         // ---- the doorway of light at the end of the long path
         double gx0 = GATE_X0, gx1 = GATE_X1, top = F + GATE_H, door = F + DOOR_H;
+        this.material = GATE_STONE_MAT;
         this.box(gx0, F, GATE_Z0, gx1, top, DOOR_Z0, 1.0, HEAVEN, false);
         this.box(gx0, F, DOOR_Z1, gx1, top, GATE_Z1, 1.0, HEAVEN, false);
         this.box(gx0, door, DOOR_Z0, gx1, top, DOOR_Z1, 1.0, HEAVEN, false);
@@ -1164,6 +1185,7 @@ final class AvolitionScene {
             this.box(fx0, F, DOOR_Z1 + o - 0.7, fx1, door + o, DOOR_Z1 + o, 0.5, HEAVEN, false);
             this.box(fx0, door + o - 0.7, DOOR_Z0 - o, fx1, door + o, DOOR_Z1 + o, 0.5, HEAVEN, true);
         }
+        this.material = STONE_MAT;
         this.angels();
 
         // ---- the penny over the archway, the guardians and the Heroine dolls along the long path
@@ -1227,6 +1249,12 @@ final class AvolitionScene {
         for (Lamp lamp : lamps()) {
             this.point(v(lamp.x(), LAMP_Y - 0.1, lamp.z()), lamp.hell() ? new double[]{1.0, 0.6, 0.35} : new double[]{1.0, 0.88, 0.7}, 1.5, 4.5, 20, 20);
         }
+        // the last guardians before the doorway, far from other light: a soft warm light either side, so their sides show
+        for (int side = -1; side <= 1; side += 2) {
+            Frame f = guardFrame(GUARDS[GUARDS.length - 1], side);
+            this.point(f.p(-5.5, 12, 5), warm, 1.1, 22, 60, 0);
+            this.point(f.p(5.5, 12, 5), warm, 1.1, 22, 60, 0);
+        }
         // a light shining up at each guardian, from out in front of him and below the path, at an angle
         for (double x : GUARDS) {
             for (int side = -1; side <= 1; side += 2) {
@@ -1254,7 +1282,14 @@ final class AvolitionScene {
         this.vertexCount = count;
         this.vertices = new float[count * FLOATS_PER_VERTEX];
         float[] r = this.raw;
+        byte[] materials = new byte[count];
         for (int k = 0; k < count; k++) {
+            materials[k] = (byte) r[k * RAW + 12];
+        }
+        for (int k = 0; k < count; k++) {
+            if ((k & 4095) == 0) {
+                progress = 0.3F + 0.65F * k / count;
+            }
             int i = k * RAW, o = k * FLOATS_PER_VERTEX;
             V p = v(r[i], r[i + 1], r[i + 2]), n = v(r[i + 3], r[i + 4], r[i + 5]);
             double[] in = r[i + 11] > 0 ? null : this.incoming(p, n);
@@ -1274,10 +1309,23 @@ final class AvolitionScene {
             }
         }
         this.raw = null;
-        // the Heroines' heads: out of the scene, into their own meshes, in their own units round their pivots
+        // the Heroines and the guardians: out of the scene (drawn in their own stone), the Heroines' heads in their own
+        // units round their pivots
         float[] all = this.vertices;
         boolean[] head = new boolean[count];
+        for (Piece g : this.guardianPieces) {                          // (the guardians: as they stand)
+            g.count = g.end - g.start;
+            g.vertices = java.util.Arrays.copyOfRange(all, g.start * FLOATS_PER_VERTEX, g.end * FLOATS_PER_VERTEX);
+            for (int k = g.start; k < g.end; k++) {
+                head[k] = true;
+            }
+        }
         for (Head h : this.heads) {
+            h.bodyCount = h.bodyEnd - h.bodyStart;                     // (the rest of her: as she stands)
+            h.bodyVertices = java.util.Arrays.copyOfRange(all, h.bodyStart * FLOATS_PER_VERTEX, h.bodyEnd * FLOATS_PER_VERTEX);
+            for (int k = h.bodyStart; k < h.bodyEnd; k++) {
+                head[k] = true;
+            }
             h.vertexCount = h.end - h.start;
             h.vertices = new float[h.vertexCount * FLOATS_PER_VERTEX];
             double c = Math.cos(-h.yaw), sn = Math.sin(-h.yaw);
@@ -1295,29 +1343,41 @@ final class AvolitionScene {
         for (int k = 0; k < count; k++) {
             if (!head[k]) {
                 System.arraycopy(all, k * FLOATS_PER_VERTEX, all, kept * FLOATS_PER_VERTEX, FLOATS_PER_VERTEX);
+                materials[kept] = materials[k];
                 kept++;
             }
         }
         this.vertexCount = kept;
-        // grouped by when their stretch of the way lights up (see revealTime), so they can come on one after another
-        java.util.TreeMap<Double, float[]> groups = new java.util.TreeMap<>();
-        java.util.Map<Double, Integer> filled = new java.util.HashMap<>();
+        // grouped by when their stretch of the way lights up (see revealTime), so they can come on one after another,
+        // and by what they're made of (each drawn with its texture)
+        // (and by side: the heaven side, past the plaza on the long path's side, can crumble away on its own)
+        java.util.Map<String, float[]> groups = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> filled = new java.util.HashMap<>();
+        java.util.Map<String, double[]> meta = new java.util.HashMap<>();             // (time, material, heaven)
         int per = 4 * FLOATS_PER_VERTEX;
+        double heavenEdge = PLAZA_X - PLAZA_R - 1;
         for (int q = 0; q < kept / 4; q++) {
             int i = q * per;
             double cx = (all[i] + all[i + 2 * FLOATS_PER_VERTEX]) / 2, cz = (all[i + 2] + all[i + 2 * FLOATS_PER_VERTEX + 2]) / 2;
             double when = revealTime(cx, cz);
-            float[] g = groups.get(when);
-            int at = filled.getOrDefault(when, 0);
+            int mat = materials[q * 4];
+            boolean heaven = cx < heavenEdge;                      // (its lamps too: they fall last, as the light goes)
+            String key = mat + "/" + heaven + "/" + when;
+            float[] g = groups.get(key);
+            int at = filled.getOrDefault(key, 0);
             if (g == null || at + per > g.length) {
                 g = g == null ? new float[per * 1024] : java.util.Arrays.copyOf(g, g.length * 2);
-                groups.put(when, g);
+                groups.put(key, g);
+                meta.put(key, new double[]{when, mat, heaven ? 1 : 0});
             }
             System.arraycopy(all, i, g, at, per);
-            filled.put(when, at + per);
+            filled.put(key, at + per);
         }
         for (var e : groups.entrySet()) {
-            this.groupTimes.add(e.getKey());
+            double[] m = meta.get(e.getKey());
+            this.groupTimes.add(m[0]);
+            this.groupMaterials.add((int) m[1]);
+            this.groupHeaven.add(m[2] > 0);
             this.groupVertices.add(e.getValue());
             this.groupCounts.add(filled.get(e.getKey()) / FLOATS_PER_VERTEX);
         }
@@ -1325,19 +1385,25 @@ final class AvolitionScene {
     }
 
     // ================================================================ the lights coming on
-    // When someone arrives it's pitch black; after REVEAL_DELAY the lamps come on one at a time, each with the stretch of
-    // the way round it, down the path to the boy (REVEAL_TO_BOY blocks a second), then from him both ways at once, to
-    // the fire and to the light (REVEAL_PAST blocks a second). (Things off the paths come on with the stretch they're
-    // beside.) Seconds after the start for the light at (x, z) to come on.
-    static final double REVEAL_DELAY = 1.5, REVEAL_TO_BOY = 11, REVEAL_PAST = 22;
+    // When someone arrives the first lamp (over where they stand) is already on; after REVEAL_DELAY the rest come on one
+    // at a time, each with the stretch of the way round it, down the path to the boy (REVEAL_TO_BOY blocks a second),
+    // then from him both ways at once, to the fire and to the light (REVEAL_PAST blocks a second). (Things off the paths
+    // come on with the stretch they're beside.) Seconds after the start for the light at (x, z) to come on.
+    static final double REVEAL_DELAY = 1.0, REVEAL_TO_BOY = 11, REVEAL_PAST = 22;
     final List<Double> groupTimes = new ArrayList<>();
+    final List<Integer> groupMaterials = new ArrayList<>();
+    final List<Boolean> groupHeaven = new ArrayList<>();          // (on the heaven side: crumbles with it)
     final List<float[]> groupVertices = new ArrayList<>();
     final List<Integer> groupCounts = new ArrayList<>();
 
     static double revealTime(double x, double z) {
         double d = alongTheWay(x, z), boy = ARRIVE.z - CHAIR_Z;
         double dq = Math.floor(d / LAMP_STEP + 0.5) * LAMP_STEP;
-        return REVEAL_DELAY + (dq <= boy ? dq / REVEAL_TO_BOY : boy / REVEAL_TO_BOY + (dq - boy) / REVEAL_PAST);
+        if (dq <= 0) {
+            return -1.0;                                    // (the first lamp: fully on, past its flicker, from the start)
+        }
+        double first = LAMP_STEP;
+        return REVEAL_DELAY + (dq <= boy ? (dq - first) / REVEAL_TO_BOY : (boy - first) / REVEAL_TO_BOY + (dq - boy) / REVEAL_PAST);
     }
 
     private double[] incoming(V p, V n) {
